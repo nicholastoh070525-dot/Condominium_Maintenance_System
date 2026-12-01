@@ -155,12 +155,16 @@ class MaintenanceRepository {
             .decodeList<MaintenanceRequestRow>()
             .firstOrNull()
             ?: error("Complaint not found or it does not belong to this resident.")
+        check(MaintenanceRules.normalizeRequestStatus(currentRequest.status) == "PENDING") {
+            "This complaint is already in progress and can no longer be deleted."
+        }
         val photoPaths = currentRequest.photoUrls.mapNotNull(::photoStoragePath)
 
         client.from(REQUESTS_TABLE).delete {
             filter {
                 eq("id", requestId)
                 eq("resident_id", residentId)
+                eq("status", currentRequest.status)
             }
         }
 

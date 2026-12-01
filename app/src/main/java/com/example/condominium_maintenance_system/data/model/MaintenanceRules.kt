@@ -60,6 +60,9 @@ object MaintenanceRules {
                 canChangeRequestStatus(normalizedCurrent, normalizedNext)
     }
 
+    fun canDeleteRequest(residentId: String, ownerId: String, status: String): Boolean =
+        residentId == ownerId && normalizeRequestStatus(status) == "PENDING"
+
     fun taskStatusLabel(value: String): String = when (
         value.trim().uppercase(Locale.US).replace('-', '_').replace(' ', '_')
     ) {

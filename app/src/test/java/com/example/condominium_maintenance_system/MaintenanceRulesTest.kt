@@ -47,6 +47,15 @@ class MaintenanceRulesTest {
     }
 
     @Test
+    fun residentCanDeleteOnlyOwnPendingComplaint() {
+        assertTrue(MaintenanceRules.canDeleteRequest("resident-1", "resident-1", "PENDING"))
+        assertTrue(MaintenanceRules.canDeleteRequest("resident-1", "resident-1", "\"PENDING\"::text"))
+        assertFalse(MaintenanceRules.canDeleteRequest("resident-1", "resident-2", "PENDING"))
+        assertFalse(MaintenanceRules.canDeleteRequest("resident-1", "resident-1", "IN_PROGRESS"))
+        assertFalse(MaintenanceRules.canDeleteRequest("resident-1", "resident-1", "COMPLETED"))
+    }
+
+    @Test
     fun openRequestsExcludeCompleted() {
         assertTrue(MaintenanceRules.isOpen("PENDING"))
         assertTrue(MaintenanceRules.isOpen("\"IN_PROGRESS\"::text"))

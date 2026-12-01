@@ -427,7 +427,14 @@ fun RequestsScreen(
             role = role,
             onDismiss = { detailRequest = null },
             onPhotoClick = { selectedPhotoUrl = it },
-            onDelete = if (role == UserRole.RESIDENT && latest.residentId == profile.id) {
+            onDelete = if (
+                role == UserRole.RESIDENT &&
+                MaintenanceRules.canDeleteRequest(
+                    residentId = latest.residentId,
+                    ownerId = profile.id,
+                    status = latest.status
+                )
+            ) {
                 {
                     detailRequest = null
                     deleteRequest = latest
