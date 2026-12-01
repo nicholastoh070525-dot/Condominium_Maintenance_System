@@ -91,6 +91,6 @@ class AuthRepository {
     }
 
     suspend fun signOut(): Result<Unit> = runCatching {
-        auth.signOut()
+        auth.clearSession()
     }
 }

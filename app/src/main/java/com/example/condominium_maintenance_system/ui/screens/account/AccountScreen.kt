@@ -306,7 +306,13 @@ fun AccountScreen(
             onDismissRequest = { showLogoutConfirmation = false },
             title = { Text("Log out of CondoTrack?") },
             text = {
-                Text("You will need to sign in again to access your resident account.")
+                Text(
+                    if (role == UserRole.MANAGEMENT) {
+                        "You will need to sign in again to access the management account."
+                    } else {
+                        "You will need to sign in again to access your resident account."
+                    }
+                )
             },
             confirmButton = {
                 Button(
