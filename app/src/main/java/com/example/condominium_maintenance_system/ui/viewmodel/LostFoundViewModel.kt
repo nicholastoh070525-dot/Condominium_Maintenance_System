@@ -7,9 +7,6 @@ import com.example.condominium_maintenance_system.data.repository.LostFoundRepos
 import com.example.condominium_maintenance_system.ui.LostFoundComment
 import com.example.condominium_maintenance_system.ui.LostFoundItem
 import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.canDelete
-import com.example.condominium_maintenance_system.ui.canMarkResolved
-import com.example.condominium_maintenance_system.ui.resolvedStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

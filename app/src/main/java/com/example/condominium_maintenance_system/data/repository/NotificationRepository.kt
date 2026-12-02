@@ -1,0 +1,193 @@
+package com.example.condominium_maintenance_system.data.repository
+
+import com.example.condominium_maintenance_system.data.model.AnnouncementReadRow
+import com.example.condominium_maintenance_system.data.model.CommunityAnnouncementRow
+import com.example.condominium_maintenance_system.data.model.CondoNotificationRow
+import com.example.condominium_maintenance_system.data.model.DeviceTokenPayload
+import com.example.condominium_maintenance_system.data.model.NewAnnouncementReadPayload
+import com.example.condominium_maintenance_system.data.model.NewCommunityAnnouncementPayload
+import com.example.condominium_maintenance_system.data.model.NewCondoNotificationPayload
+import com.example.condominium_maintenance_system.data.model.NotificationEventPayload
+import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
+import com.example.condominium_maintenance_system.ui.AppDestination
+import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
+import com.example.condominium_maintenance_system.ui.CondoNotification
+import com.example.condominium_maintenance_system.ui.NotificationCategory
+import com.example.condominium_maintenance_system.ui.UserProfile
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.functions.functions
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
+
+class NotificationRepository {
+    private val client
+        get() = SupabaseProvider.client
+
+    suspend fun loadNotifications(userId: String): List<CondoNotification> =
+        client.from(NOTIFICATIONS_TABLE)
+            .select {
+                filter { eq("recipient_id", userId) }
+                order("created_at", Order.DESCENDING)
+                limit(150)
+            }
+            .decodeList<CondoNotificationRow>()
+            .map { it.toDomain() }
+
+    suspend fun markNotificationRead(notificationId: String, userId: String) {
+        client.from(NOTIFICATIONS_TABLE).update(
+            { set("is_read", true) }
+        ) {
+            filter {
+                eq("id", notificationId)
+                eq("recipient_id", userId)
+            }
+        }
+    }
+
+    suspend fun markAllNotificationsRead(userId: String) {
+        client.from(NOTIFICATIONS_TABLE).update(
+            { set("is_read", true) }
+        ) {
+            filter {
+                eq("recipient_id", userId)
+                eq("is_read", false)
+            }
+        }
+    }
+
+    suspend fun emit(event: NotificationEventPayload): Boolean {
+        val edgeDelivered = runCatching {
+            client.functions.invoke(function = SEND_PUSH_FUNCTION, body = event)
+        }.isSuccess
+        if (edgeDelivered) return true
+
+        // Keep the in-app inbox working while Firebase or the edge function is
+        // still being configured. Cross-user delivery is completed by the edge
+        // function because it alone may target other accounts.
+        val userId = client.auth.currentUserOrNull()?.id ?: return false
+        runCatching {
+            client.from(NOTIFICATIONS_TABLE).insert(
+                NewCondoNotificationPayload(
+                    recipientId = userId,
+                    category = event.category,
+                    title = event.title,
+                    body = event.body,
+                    route = event.route,
+                    dedupKey = event.dedupKey
+                )
+            )
+        }
+        return false
+    }
+
+    suspend fun saveDeviceToken(token: String) {
+        val userId = client.auth.currentUserOrNull()?.id ?: return
+        val existing = client.from(DEVICE_TOKENS_TABLE)
+            .select {
+                filter { eq("token", token) }
+                limit(1)
+            }
+            .decodeList<DeviceTokenPayload>()
+            .firstOrNull()
+
+        if (existing == null) {
+            client.from(DEVICE_TOKENS_TABLE).insert(
+                DeviceTokenPayload(userId = userId, token = token)
+            )
+        } else if (existing.userId != userId) {
+            client.from(DEVICE_TOKENS_TABLE).update(
+                { set("user_id", userId) }
+            ) {
+                filter { eq("token", token) }
+            }
+        }
+    }
+
+    suspend fun loadAnnouncements(userId: String): List<CommunityAnnouncement> {
+        val announcements = client.from(ANNOUNCEMENTS_TABLE)
+            .select {
+                order("pinned", Order.DESCENDING)
+                order("created_at", Order.DESCENDING)
+                limit(80)
+            }
+            .decodeList<CommunityAnnouncementRow>()
+        val reads = client.from(ANNOUNCEMENT_READS_TABLE)
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<AnnouncementReadRow>()
+            .mapTo(mutableSetOf()) { it.announcementId }
+        return announcements.map { row ->
+            CommunityAnnouncement(
+                id = row.id,
+                authorId = row.authorId,
+                authorName = row.authorName,
+                title = row.title,
+                body = row.body,
+                pinned = row.pinned,
+                createdAt = row.createdAt,
+                read = row.id in reads
+            )
+        }
+    }
+
+    suspend fun postAnnouncement(
+        profile: UserProfile,
+        title: String,
+        body: String,
+        pinned: Boolean
+    ): CommunityAnnouncement {
+        require(profile.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT) {
+            "Only management can publish announcements."
+        }
+        client.from(ANNOUNCEMENTS_TABLE).insert(
+            NewCommunityAnnouncementPayload(
+                authorId = profile.id,
+                authorName = profile.fullName,
+                title = title.trim(),
+                body = body.trim(),
+                pinned = pinned
+            )
+        )
+        return loadAnnouncements(profile.id).first()
+    }
+
+    suspend fun markAnnouncementRead(announcementId: String, userId: String) {
+        val exists = client.from(ANNOUNCEMENT_READS_TABLE)
+            .select {
+                filter {
+                    eq("announcement_id", announcementId)
+                    eq("user_id", userId)
+                }
+                limit(1)
+            }
+            .decodeList<AnnouncementReadRow>()
+            .isNotEmpty()
+        if (!exists) {
+            client.from(ANNOUNCEMENT_READS_TABLE).insert(
+                NewAnnouncementReadPayload(
+                    announcementId = announcementId,
+                    userId = userId
+                )
+            )
+        }
+    }
+
+    private fun CondoNotificationRow.toDomain() = CondoNotification(
+        id = id,
+        recipientId = recipientId,
+        category = NotificationCategory.fromDatabase(category),
+        title = title,
+        body = body,
+        route = AppDestination.entries.firstOrNull {
+            it.name.equals(route.trim(), ignoreCase = true)
+        } ?: AppDestination.HOME,
+        isRead = isRead,
+        createdAt = createdAt,
+        dedupKey = dedupKey
+    )
+}
+
+private const val NOTIFICATIONS_TABLE = "condotrack_notifications"
+private const val DEVICE_TOKENS_TABLE = "condotrack_device_tokens"
+private const val ANNOUNCEMENTS_TABLE = "condotrack_announcements"
+private const val ANNOUNCEMENT_READS_TABLE = "condotrack_announcement_reads"
+private const val SEND_PUSH_FUNCTION = "send-push"

@@ -206,3 +206,121 @@ data class NewMaintenanceTaskPayload(
     val status: String = "ASSIGNED",
     val notes: String? = null
 )
+
+@Serializable
+data class LostFoundItemRow(
+    val id: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val kind: String,
+    val title: String,
+    val description: String,
+    val contact: String = "",
+    val status: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NewLostFoundItemPayload(
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val kind: String,
+    val title: String,
+    val description: String,
+    val contact: String = "",
+    val status: String
+)
+
+@Serializable
+data class LostFoundCommentRow(
+    val id: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NewLostFoundCommentPayload(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val body: String
+)
+
+@Serializable
+data class CondoNotificationRow(
+    val id: String,
+    @SerialName("recipient_id") val recipientId: String,
+    val category: String,
+    val title: String,
+    val body: String,
+    val route: String,
+    @SerialName("is_read") val isRead: Boolean = false,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("dedup_key") val dedupKey: String? = null
+)
+
+@Serializable
+data class NewCondoNotificationPayload(
+    @SerialName("recipient_id") val recipientId: String,
+    val category: String,
+    val title: String,
+    val body: String,
+    val route: String,
+    @SerialName("dedup_key") val dedupKey: String? = null
+)
+
+@Serializable
+data class NotificationEventPayload(
+    @SerialName("event_type") val eventType: String,
+    val category: String,
+    val title: String,
+    val body: String,
+    val route: String,
+    @SerialName("recipient_id") val recipientId: String? = null,
+    @SerialName("recipient_role") val recipientRole: String? = null,
+    val audience: String = "CURRENT_USER",
+    @SerialName("dedup_key") val dedupKey: String,
+    val metadata: Map<String, String> = emptyMap()
+)
+
+@Serializable
+data class DeviceTokenPayload(
+    @SerialName("user_id") val userId: String,
+    val token: String,
+    val platform: String = "android"
+)
+
+@Serializable
+data class CommunityAnnouncementRow(
+    val id: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_name") val authorName: String,
+    val title: String,
+    val body: String,
+    val pinned: Boolean = false,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+data class NewCommunityAnnouncementPayload(
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_name") val authorName: String,
+    val title: String,
+    val body: String,
+    val pinned: Boolean = false
+)
+
+@Serializable
+data class AnnouncementReadRow(
+    @SerialName("announcement_id") val announcementId: String,
+    @SerialName("user_id") val userId: String
+)
+
+@Serializable
+data class NewAnnouncementReadPayload(
+    @SerialName("announcement_id") val announcementId: String,
+    @SerialName("user_id") val userId: String
+)

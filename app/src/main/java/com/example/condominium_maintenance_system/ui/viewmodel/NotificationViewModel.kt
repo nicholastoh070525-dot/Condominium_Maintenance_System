@@ -1,0 +1,213 @@
+package com.example.condominium_maintenance_system.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.condominium_maintenance_system.data.model.NotificationEventPayload
+import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
+import com.example.condominium_maintenance_system.data.repository.NotificationRepository
+import com.example.condominium_maintenance_system.ui.AppDestination
+import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
+import com.example.condominium_maintenance_system.ui.CondoNotification
+import com.example.condominium_maintenance_system.ui.NotificationCategory
+import com.example.condominium_maintenance_system.ui.UserProfile
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class NotificationUiState(
+    val notifications: List<CondoNotification> = emptyList(),
+    val announcements: List<CommunityAnnouncement> = emptyList(),
+    val loading: Boolean = false,
+    val posting: Boolean = false,
+    val error: String? = null,
+    val message: String? = null
+) {
+    val unreadCount: Int
+        get() = notifications.count { !it.isRead }
+
+    val unreadAnnouncementCount: Int
+        get() = announcements.count { !it.read }
+}
+
+class NotificationViewModel(
+    private val repository: NotificationRepository = NotificationRepository()
+) : ViewModel() {
+    private val _state = MutableStateFlow(NotificationUiState())
+    val state: StateFlow<NotificationUiState> = _state.asStateFlow()
+
+    private var currentProfile: UserProfile? = null
+
+    fun load(profile: UserProfile) {
+        currentProfile = profile
+        if (!SupabaseProvider.isConfigured) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.loadNotifications(profile.id) to
+                    repository.loadAnnouncements(profile.id)
+            }.onSuccess { (notifications, announcements) ->
+                _state.update {
+                    it.copy(
+                        notifications = notifications,
+                        announcements = announcements,
+                        loading = false
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = error.userMessage("Unable to load notifications.")
+                    )
+                }
+            }
+        }
+    }
+
+    fun refresh() {
+        currentProfile?.let(::load)
+    }
+
+    fun sendWelcomeOnce(profile: UserProfile) {
+        val roleLine = if (profile.role.name == "MANAGEMENT") {
+            "Management tools are ready."
+        } else {
+            "Your resident dashboard is ready."
+        }
+        viewModelScope.launch {
+            repository.emit(
+                NotificationEventPayload(
+                    eventType = "LOGIN",
+                    category = NotificationCategory.LOGIN.name,
+                    title = "Welcome to CondoTrack",
+                    body = "$roleLine Tap the bell anytime to see updates.",
+                    route = AppDestination.HOME.name,
+                    audience = "CURRENT_USER",
+                    dedupKey = "welcome:${profile.id}:${UUID.randomUUID()}"
+                )
+            )
+            refresh()
+        }
+    }
+
+    fun markRead(notification: CondoNotification) {
+        val profile = currentProfile ?: return
+        viewModelScope.launch {
+            runCatching {
+                repository.markNotificationRead(notification.id, profile.id)
+                repository.loadNotifications(profile.id)
+            }.onSuccess { refreshed ->
+                _state.update { it.copy(notifications = refreshed) }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(error = error.userMessage("Unable to update the notification."))
+                }
+            }
+        }
+    }
+
+    fun markAllRead() {
+        val profile = currentProfile ?: return
+        viewModelScope.launch {
+            runCatching {
+                repository.markAllNotificationsRead(profile.id)
+                repository.loadNotifications(profile.id)
+            }.onSuccess { refreshed ->
+                _state.update { it.copy(notifications = refreshed) }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(error = error.userMessage("Unable to mark notifications as read."))
+                }
+            }
+        }
+    }
+
+    fun postAnnouncement(
+        profile: UserProfile,
+        title: String,
+        body: String,
+        pinned: Boolean
+    ) {
+        if (title.isBlank() || body.isBlank()) {
+            _state.update { it.copy(error = "Add a title and message before publishing.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(posting = true, error = null) }
+            runCatching {
+                repository.postAnnouncement(profile, title, body, pinned)
+            }.onSuccess { announcement ->
+                repository.emit(
+                    NotificationEventPayload(
+                        eventType = "ANNOUNCEMENT_POSTED",
+                        category = NotificationCategory.ANNOUNCEMENT.name,
+                        title = announcement.title,
+                        body = announcement.body,
+                        route = AppDestination.ANNOUNCEMENTS.name,
+                        audience = "ALL",
+                        dedupKey = "announcement:${announcement.id}",
+                        metadata = mapOf("announcement_id" to announcement.id)
+                    )
+                )
+                _state.update {
+                    it.copy(posting = false, message = "Announcement published to the community.")
+                }
+                load(profile)
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        posting = false,
+                        error = error.userMessage("Unable to publish the announcement.")
+                    )
+                }
+            }
+        }
+    }
+
+    fun markAnnouncementRead(announcement: CommunityAnnouncement) {
+        val profile = currentProfile ?: return
+        viewModelScope.launch {
+            runCatching {
+                repository.markAnnouncementRead(announcement.id, profile.id)
+                repository.loadAnnouncements(profile.id)
+            }.onSuccess { refreshed ->
+                _state.update { it.copy(announcements = refreshed) }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(error = error.userMessage("Unable to update the announcement."))
+                }
+            }
+        }
+    }
+
+    fun clearFeedback() {
+        _state.update { it.copy(error = null, message = null) }
+    }
+
+    fun event(
+        eventType: String,
+        category: NotificationCategory,
+        title: String,
+        body: String,
+        route: AppDestination,
+        recipientId: String? = null,
+        recipientRole: String? = null,
+        audience: String = "CURRENT_USER",
+        metadata: Map<String, String> = emptyMap(),
+        dedupSuffix: String = UUID.randomUUID().toString()
+    ): NotificationEventPayload = NotificationEventPayload(
+        eventType = eventType,
+        category = category.name,
+        title = title,
+        body = body,
+        route = route.name,
+        recipientId = recipientId,
+        recipientRole = recipientRole,
+        audience = audience,
+        dedupKey = "$eventType:$dedupSuffix",
+        metadata = metadata
+    )
+}
