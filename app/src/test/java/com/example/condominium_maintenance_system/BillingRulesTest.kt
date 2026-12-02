@@ -5,6 +5,8 @@ import com.example.condominium_maintenance_system.ui.BillableUnit
 import com.example.condominium_maintenance_system.ui.BillingScope
 import com.example.condominium_maintenance_system.ui.BillingScopeMode
 import com.example.condominium_maintenance_system.ui.ManagementBill
+import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +69,28 @@ class BillingRulesTest {
         )
 
         assertTrue(selected.isEmpty())
+    }
+
+    @Test
+    fun paymentTimestampUsesDeviceTimeZoneWithAmPm() {
+        val timeZone = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
+
+        assertEquals(
+            "2 Dec 2026, 10:05 PM",
+            BillingRules.formatPaymentTimestamp(
+                "2026-12-02T14:05:00Z",
+                timeZone,
+                Locale.US
+            )
+        )
+        assertEquals(
+            "2 Dec 2026, 9:05 AM",
+            BillingRules.formatPaymentTimestamp(
+                "2026-12-02T01:05:00Z",
+                timeZone,
+                Locale.US
+            )
+        )
     }
 
     @Test

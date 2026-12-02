@@ -570,7 +570,7 @@ private fun AuthField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
         visualTransformation = if (isPassword && !passwordVisible) {
-            PasswordVisualTransformation()
+            PasswordVisualTransformation(mask = '*')
         } else {
             androidx.compose.ui.text.input.VisualTransformation.None
         },

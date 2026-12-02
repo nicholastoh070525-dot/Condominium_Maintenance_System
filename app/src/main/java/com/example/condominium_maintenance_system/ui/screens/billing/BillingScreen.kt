@@ -46,6 +46,7 @@ import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PillTone
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
+import com.example.condominium_maintenance_system.ui.components.SlidingSegmentedControl
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
@@ -104,7 +105,11 @@ fun BillingScreen(
             }
 
             item {
-                BillingTabSelector(selected = selectedTab, onSelected = { selectedTab = it })
+                SlidingSegmentedControl(
+                    labels = BillingTab.entries.map { it.label },
+                    selectedIndex = BillingTab.entries.indexOf(selectedTab),
+                    onSelected = { selectedTab = BillingTab.entries[it] }
+                )
             }
 
             if (selectedTab == BillingTab.BILLS) {
@@ -320,45 +325,6 @@ private fun RadioIndicator(selected: Boolean) {
 }
 
 @Composable
-private fun BillingTabSelector(
-    selected: BillingTab,
-    onSelected: (BillingTab) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-    ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            BillingTab.entries.forEach { tab ->
-                val active = selected == tab
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onSelected(tab) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent
-                ) {
-                    Text(
-                        tab.label,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) BlueDeep else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PaymentHistoryRow(payment: PaymentRecord, onClick: () -> Unit) {
     CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -374,7 +340,7 @@ private fun PaymentHistoryRow(payment: PaymentRecord, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(payment.method, style = MaterialTheme.typography.labelLarge)
                 Text(
-                    "${payment.receiptNumber} · ${displayDate(payment.paidAt)}",
+                    "${payment.receiptNumber} · ${BillingRules.formatPaymentTimestamp(payment.paidAt)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -398,6 +364,3 @@ private fun formatMoney(amount: Double): String =
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }.format(amount)
-
-private fun displayDate(value: String): String =
-    value.replace("T", " ").take(16).ifBlank { "—" }

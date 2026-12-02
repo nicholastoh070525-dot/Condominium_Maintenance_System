@@ -38,6 +38,7 @@ class VisitorRepository {
             NewVisitorPayload(
                 residentId = profile.id,
                 visitorName = request.name.trim(),
+                vehicleType = request.vehicleType.trim(),
                 vehicleColor = request.vehicleColor.trim(),
                 numberPlate = request.plate.trim().uppercase(),
                 visitAt = request.visitTime,
@@ -58,6 +59,7 @@ class VisitorRepository {
                 set("status", status)
                 set("approved_at", if (status == "APPROVED") now else null)
                 set("pass_reference", passReference)
+                set("updated_at", now)
             }
         ) {
             filter {
@@ -75,6 +77,7 @@ class VisitorRepository {
             {
                 set("status", "COMPLETE")
                 set("completed_at", isoTimestamp())
+                set("updated_at", isoTimestamp())
             }
         ) {
             filter {
@@ -116,12 +119,14 @@ class VisitorRepository {
         status = status,
         id = id,
         residentId = residentId,
+        vehicleType = vehicleType,
         vehicleColor = vehicleColor,
         note = note,
         unitCode = unitCode,
         residentName = residentName,
         approvedAt = approvedAt,
         completedAt = completedAt,
+        updatedAt = updatedAt,
         passReference = passReference
     )
 }

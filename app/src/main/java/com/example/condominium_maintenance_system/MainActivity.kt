@@ -28,7 +28,6 @@ import com.example.condominium_maintenance_system.ui.MaintenanceFee
 import com.example.condominium_maintenance_system.ui.PaymentRecord
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
-import com.example.condominium_maintenance_system.ui.VisitorRequest
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
 import com.example.condominium_maintenance_system.ui.screens.auth.AuthScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillingScreen
@@ -190,28 +189,9 @@ fun ResidentProfilePreview() {
                 role = UserRole.RESIDENT,
                 profile = previewResident(),
                 profiles = emptyList(),
-                visitors = listOf(
-                    VisitorRequest(
-                        name = "Daniel Tan",
-                        plate = "WXY 8821",
-                        visitTime = "2026-11-15T18:00:00+08:00",
-                        bay = "",
-                        status = "APPROVED",
-                        vehicleColor = "Silver",
-                        unitCode = "A-15-12",
-                        residentName = "Aina Mahmud",
-                        approvedAt = "2026-11-12T15:30:00+08:00",
-                        passReference = "CT-20261112-A1B2C3"
-                    )
-                ),
                 loading = false,
-                processingId = null,
-                activePass = null,
                 onBack = {},
                 onOpenVisitorForm = {},
-                onReviewVisitor = { _, _ -> },
-                onOpenPass = {},
-                onClosePass = {},
                 onSignOut = {}
             )
         }
@@ -234,27 +214,9 @@ fun ManagementAccessPreview() {
                     avatarKey = "NS"
                 ),
                 profiles = listOf(previewResident()),
-                visitors = listOf(
-                    VisitorRequest(
-                        id = "pending",
-                        name = "Mei Lin",
-                        plate = "VCT 2048",
-                        visitTime = "2026-11-15T10:00:00+08:00",
-                        bay = "",
-                        status = "PENDING",
-                        vehicleColor = "White",
-                        unitCode = "A-15-12",
-                        residentName = "Aina Mahmud"
-                    )
-                ),
                 loading = false,
-                processingId = null,
-                activePass = null,
                 onBack = {},
                 onOpenVisitorForm = {},
-                onReviewVisitor = { _, _ -> },
-                onOpenPass = {},
-                onClosePass = {},
                 onSignOut = {}
             )
         }

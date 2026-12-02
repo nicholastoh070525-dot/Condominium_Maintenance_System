@@ -7,6 +7,7 @@ import com.example.condominium_maintenance_system.ui.ManagementBill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 object BillingRules {
     data class PaymentMethod(
@@ -111,5 +112,16 @@ object BillingRules {
             )
         }
         return SimpleDateFormat("MMMM yyyy", Locale.US).format(calendar.time)
+    }
+
+    fun formatPaymentTimestamp(
+        value: String?,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.US
+    ): String {
+        val date = MaintenanceRules.parseTimestamp(value.orEmpty()) ?: return "—"
+        return SimpleDateFormat("d MMM yyyy, h:mm a", locale).apply {
+            this.timeZone = timeZone
+        }.format(date)
     }
 }

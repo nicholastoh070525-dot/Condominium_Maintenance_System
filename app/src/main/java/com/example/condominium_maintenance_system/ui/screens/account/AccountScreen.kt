@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,7 +40,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,10 +105,7 @@ fun AccountScreen(
     role: UserRole,
     profile: UserProfile?,
     profiles: List<UserProfile>,
-    visitors: List<VisitorRequest>,
     loading: Boolean,
-    processingId: String?,
-    activePass: VisitorRequest?,
     unpaidBillCount: Int = 0,
     pendingActionCount: Int = 0,
     approvedOutcomeCount: Int = 0,
@@ -118,19 +113,16 @@ fun AccountScreen(
     onOpenBilling: () -> Unit = {},
     onOpenAnnouncements: () -> Unit = {},
     onOpenFacilityBooking: () -> Unit = {},
+    onOpenMaintenance: () -> Unit = {},
+    onOpenLostFound: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenUserDirectory: () -> Unit = {},
     onOpenPendingActions: () -> Unit = {},
     onOpenApprovedOutcomes: () -> Unit = {},
     onOpenVisitorForm: () -> Unit,
-    onReviewVisitor: (VisitorRequest, String) -> Unit,
-    onOpenPass: (VisitorRequest) -> Unit,
-    onOpenVisitorDetail: (VisitorRequest) -> Unit = {},
-    onClosePass: () -> Unit,
     onSignOut: () -> Unit
 ) {
     var showLogoutConfirmation by remember { mutableStateOf(false) }
-    var visitorAction by remember { mutableStateOf<Pair<VisitorRequest, String>?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -166,7 +158,7 @@ fun AccountScreen(
                 ProfileHero(profile = profile)
             }
 
-            if (loading && visitors.isEmpty() && profiles.isEmpty()) {
+            if (loading && profile == null) {
                 item {
                     LoadingCard("Loading account details…")
                 }
@@ -219,6 +211,20 @@ fun AccountScreen(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
                         ProfileMenuRow(
+                            title = "Maintenance",
+                            subtitle = "Report and track maintenance",
+                            glyph = GlyphType.WORK,
+                            onClick = onOpenMaintenance
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                        ProfileMenuRow(
+                            title = "Lost & Found",
+                            subtitle = "Browse community reports",
+                            glyph = GlyphType.SEARCH,
+                            onClick = onOpenLostFound
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                        ProfileMenuRow(
                             title = "Logout",
                             subtitle = "Sign out of your account",
                             glyph = GlyphType.CLOSE,
@@ -226,29 +232,6 @@ fun AccountScreen(
                             onClick = { showLogoutConfirmation = true }
                         )
                     }
-                }
-                item {
-                    SectionTitle(
-                        "Visitor parking requests",
-                        action = "Add visitor",
-                        onAction = onOpenVisitorForm
-                    )
-                }
-                if (visitors.isEmpty() && !loading) {
-                    item {
-                        EmptyStateCard(
-                            "No visitor requests",
-                            "Add a visitor to create a request for management review."
-                        )
-                    }
-                }
-                items(visitors, key = { it.id.ifBlank { "${it.name}-${it.plate}" } }) { visitor ->
-                    ResidentVisitorCard(
-                        visitor = visitor,
-                        processing = processingId == visitor.id,
-                        onOpenPass = { onOpenPass(visitor) },
-                        onOpenDetail = { onOpenVisitorDetail(visitor) }
-                    )
                 }
             } else {
                 item {
@@ -337,29 +320,6 @@ fun AccountScreen(
         )
     }
 
-    visitorAction?.let { (visitor, status) ->
-        VisitorDecisionDialog(
-            visitor = visitor,
-            status = status,
-            processing = processingId == visitor.id,
-            onDismiss = { visitorAction = null },
-            onConfirm = {
-                onReviewVisitor(visitor, status)
-            }
-        )
-        val latestStatus = visitors.firstOrNull { it.id == visitor.id }?.status
-        LaunchedEffect(latestStatus, processingId) {
-            if (processingId == null && latestStatus != null &&
-                !latestStatus.equals("PENDING", ignoreCase = true)
-            ) {
-                visitorAction = null
-            }
-        }
-    }
-
-    activePass?.let {
-        VehiclePassDialog(pass = it, onDismiss = onClosePass)
-    }
 }
 
 @Composable
@@ -539,7 +499,7 @@ private fun ProfileHero(profile: UserProfile?) {
 }
 
 @Composable
-private fun ResidentVisitorCard(
+internal fun ResidentVisitorCard(
     visitor: VisitorRequest,
     processing: Boolean,
     onOpenPass: () -> Unit,
@@ -572,7 +532,7 @@ private fun ResidentVisitorCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${visitor.vehicleColor} vehicle · ${displayVisitTime(visitor.visitTime)}",
+                    "${visitor.vehicleType} · ${visitor.vehicleColor} · ${displayVisitTime(visitor.visitTime)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -612,7 +572,7 @@ private fun PendingVisitorCard(
                 )
                 Spacer(Modifier.height(5.dp))
                 Text(
-                    "${visitor.vehicleColor} vehicle · ${visitor.plate}",
+                    "${visitor.vehicleType} · ${visitor.vehicleColor} · ${visitor.plate}",
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
@@ -708,7 +668,7 @@ private fun DirectoryUserCard(user: UserProfile) {
 }
 
 @Composable
-private fun VisitorStatusPill(status: String) {
+internal fun VisitorStatusPill(status: String) {
     val normalized = status.uppercase()
     when (normalized) {
         "APPROVED" -> StatusPill("Approved", PillTone.GREEN)
@@ -1104,7 +1064,7 @@ private fun VisitorDecisionDialog(
                         DetailRow("Type", "Visitor request")
                         DetailRow("Visitor", visitor.name)
                         DetailRow("Requested by", "${visitor.residentName} · ${visitor.unitCode}")
-                        DetailRow("Vehicle", "${visitor.vehicleColor} · ${visitor.plate}")
+                        DetailRow("Vehicle", "${visitor.vehicleType} · ${visitor.vehicleColor} · ${visitor.plate}")
                         DetailRow("Visit time", displayVisitTime(visitor.visitTime))
                     }
                     Spacer(Modifier.height(18.dp))
@@ -1147,7 +1107,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
+internal fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1173,6 +1133,7 @@ private fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailRow("Visitor", pass.name)
                 DetailRow("Unit", pass.unitCode)
+                DetailRow("Car type", pass.vehicleType)
                 DetailRow("Vehicle color", pass.vehicleColor)
                 DetailRow("Number plate", pass.plate)
                 DetailRow("Visit time", displayVisitTime(pass.visitTime))

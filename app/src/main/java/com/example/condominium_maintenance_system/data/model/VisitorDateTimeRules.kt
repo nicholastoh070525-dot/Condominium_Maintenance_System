@@ -1,7 +1,6 @@
 package com.example.condominium_maintenance_system.data.model
 
 import java.text.SimpleDateFormat
-import java.text.ParsePosition
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -67,13 +66,16 @@ object VisitorDateTimeRules {
     }
 
     fun formatTimeInput(input: String): String {
-        val digits = input.filter(Char::isDigit).take(4)
+        val digits = normalizeTimeDigits(input)
         return if (digits.length <= 2) {
             digits
         } else {
             "${digits.take(2)}:${digits.drop(2)}"
         }
     }
+
+    fun normalizeTimeDigits(input: String): String =
+        input.filter(Char::isDigit).take(4)
 
     fun validate(
         dateText: String,
@@ -110,25 +112,22 @@ object VisitorDateTimeRules {
             )
         }
 
-        val timeInput = timeText.trim()
-        val parsedTime = listOf("H:mm", "HH:mm")
-            .firstNotNullOfOrNull { pattern ->
-                val formatter = SimpleDateFormat(pattern, Locale.US).apply {
-                    isLenient = false
-                    this.timeZone = timeZone
-                }
-                val position = ParsePosition(0)
-                runCatching { formatter.parse(timeInput, position) }
-                    .getOrNull()
-                    ?.takeIf { position.index == timeInput.length }
-            }
-            ?: return VisitorDateTimeValidation(
-                timeError = "Use 24-hour time such as 13:00."
+        val timeDigits = normalizeTimeDigits(timeText)
+        if (timeDigits.length != 4) {
+            return VisitorDateTimeValidation(
+                timeError = "Use 24-hour time in HH:mm format, such as 09:00."
             )
+        }
+        val hour = timeDigits.take(2).toIntOrNull()
+        val minute = timeDigits.drop(2).toIntOrNull()
+        if (hour == null || minute == null || hour !in 0..23 || minute !in 0..59) {
+            return VisitorDateTimeValidation(
+                timeError = "Use 24-hour time in HH:mm format, such as 09:00."
+            )
+        }
 
-        val timeCalendar = Calendar.getInstance(timeZone).apply { time = parsedTime }
-        calendar.set(Calendar.HOUR_OF_DAY, timeCalendar.get(Calendar.HOUR_OF_DAY))
-        calendar.set(Calendar.MINUTE, timeCalendar.get(Calendar.MINUTE))
+        calendar.set(Calendar.HOUR_OF_DAY, hour)
+        calendar.set(Calendar.MINUTE, minute)
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
 

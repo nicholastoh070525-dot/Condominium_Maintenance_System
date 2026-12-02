@@ -246,7 +246,7 @@ private fun DeleteMonthBillsDialog(
                     onValueChange = { password = it },
                     label = { Text("Management account password") },
                     supportingText = { Text("Required to confirm this deletion.") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = PasswordVisualTransformation(mask = '*'),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     enabled = !deleting,

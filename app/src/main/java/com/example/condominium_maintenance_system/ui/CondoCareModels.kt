@@ -30,6 +30,7 @@ enum class AppDestination {
     APPROVED_OUTCOMES,
     CREATE_BILLS,
     NEW_REQUEST,
+    VISITOR_PARKING,
     ADD_VISITOR,
     VISITOR_DETAIL,
     SETTINGS,
@@ -50,12 +51,14 @@ data class VisitorRequest(
     val status: String,
     val id: String = "",
     val residentId: String = "",
+    val vehicleType: String = "Not specified",
     val vehicleColor: String = "Silver",
     val note: String = "",
     val unitCode: String = "",
     val residentName: String = "",
     val approvedAt: String? = null,
     val completedAt: String? = null,
+    val updatedAt: String? = null,
     val passReference: String? = null
 )
 

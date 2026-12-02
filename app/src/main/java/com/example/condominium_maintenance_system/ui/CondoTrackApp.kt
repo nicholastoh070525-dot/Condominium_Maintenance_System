@@ -1,5 +1,6 @@
 package com.example.condominium_maintenance_system.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,7 @@ import com.example.condominium_maintenance_system.data.repository.NotificationRe
 import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
+import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
 import com.example.condominium_maintenance_system.ui.screens.account.AddVisitorScreen
 import com.example.condominium_maintenance_system.ui.screens.account.ApprovedOutcomesScreen
@@ -53,6 +56,7 @@ import com.example.condominium_maintenance_system.ui.screens.account.EditProfile
 import com.example.condominium_maintenance_system.ui.screens.account.PendingActionsScreen
 import com.example.condominium_maintenance_system.ui.screens.account.UserDirectoryScreen
 import com.example.condominium_maintenance_system.ui.screens.account.VisitorDetailScreen
+import com.example.condominium_maintenance_system.ui.screens.account.VisitorParkingScreen
 import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementsScreen
 import com.example.condominium_maintenance_system.ui.screens.auth.AuthScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillCheckoutScreen
@@ -81,6 +85,18 @@ import com.example.condominium_maintenance_system.ui.viewmodel.NotificationViewM
 import com.example.condominium_maintenance_system.ui.viewmodel.ProfileViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.VisitorViewModel
 import kotlinx.coroutines.launch
+
+private val appNavigationStateSaver = listSaver<AppNavigationState, String>(
+    save = { state ->
+        listOf(state.current.name) + state.backStack.map(AppDestination::name)
+    },
+    restore = { values ->
+        AppNavigationState(
+            current = AppDestination.valueOf(values.first()),
+            backStack = values.drop(1).map(AppDestination::valueOf)
+        )
+    }
+)
 
 @Composable
 fun CondoTrackApp(
@@ -168,9 +184,14 @@ private fun AuthenticatedCondoTrack(
         onProfileCached(currentProfile)
     }
 
-    var destination by rememberSaveable(signedInProfile.id) {
-        mutableStateOf(AppDestination.HOME)
+    val rootDestination = AppDestination.HOME
+    var navigation by rememberSaveable(
+        signedInProfile.id,
+        stateSaver = appNavigationStateSaver
+    ) {
+        mutableStateOf(AppNavigationState(current = rootDestination))
     }
+    val destination = navigation.current
     var focusedMaintenanceRequestId by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
     }
@@ -304,7 +325,46 @@ private fun AuthenticatedCondoTrack(
     }
 
     fun navigate(next: AppDestination) {
-        destination = next
+        val target = if (role == UserRole.MANAGEMENT && next == AppDestination.HOME) {
+            AppDestination.MAINTENANCE
+        } else {
+            next
+        }
+        navigation = navigation.navigateTo(target)
+    }
+
+    fun navigateTab(next: AppDestination) {
+        val target = if (role == UserRole.MANAGEMENT && next == AppDestination.HOME) {
+            AppDestination.MAINTENANCE
+        } else {
+            next
+        }
+        navigation = navigation.selectTab(target)
+        homeDrawerOpen = false
+    }
+
+    fun goBack() {
+        navigation = navigation.goBack(rootDestination)
+    }
+
+    fun goRoot() {
+        navigation = navigation.selectTab(rootDestination)
+    }
+
+    fun replaceDestination(next: AppDestination) {
+        navigation = navigation.replace(next)
+    }
+
+    fun navigateToReceipt() {
+        navigation = navigation.navigateToReceipt()
+    }
+
+    BackHandler(enabled = destination != rootDestination || homeDrawerOpen) {
+        if (homeDrawerOpen) {
+            homeDrawerOpen = false
+        } else {
+            goBack()
+        }
     }
 
     val pendingActionCount = ManagementOverviewRules.pendingCount(
@@ -334,6 +394,7 @@ private fun AuthenticatedCondoTrack(
         bottomBar = {
             if (!homeDrawerOpen && destination !in setOf(
                     AppDestination.NEW_REQUEST,
+                    AppDestination.VISITOR_PARKING,
                     AppDestination.ADD_VISITOR,
                     AppDestination.SETTINGS,
                     AppDestination.EDIT_PROFILE,
@@ -350,7 +411,7 @@ private fun AuthenticatedCondoTrack(
                 CondoBottomNavigation(
                     role = role,
                     current = destination,
-                    onNavigate = ::navigate
+                    onNavigate = ::navigateTab
                 )
             }
         }
@@ -369,9 +430,6 @@ private fun AuthenticatedCondoTrack(
                     )
                 )
         ) {
-            val goRoot = {
-                destination = AppDestination.HOME
-            }
             when (destination) {
                 AppDestination.HOME -> HomeScreen(
                     role = role,
@@ -394,7 +452,7 @@ private fun AuthenticatedCondoTrack(
                 AppDestination.NOTIFICATIONS -> NotificationHistoryScreen(
                     notifications = notificationState.notifications,
                     loading = notificationState.loading,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onMarkAllRead = notificationViewModel::markAllRead,
                     onClearAll = notificationViewModel::clearAll,
                     onOpen = { notification ->
@@ -407,44 +465,23 @@ private fun AuthenticatedCondoTrack(
                     role = role,
                     profile = currentProfile,
                     profiles = profileState.profiles,
-                    visitors = visitorState.requests,
-                    loading = profileState.loading || visitorState.loading,
-                    processingId = visitorState.processingId,
-                    activePass = visitorState.activePass,
+                    loading = profileState.loading,
                     unpaidBillCount = billingState.bills.count {
                         it.status.equals("UNPAID", ignoreCase = true)
                     },
                     pendingActionCount = pendingActionCount,
                     approvedOutcomeCount = approvedOutcomeCount,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onOpenBilling = { navigate(AppDestination.BILLING) },
                     onOpenAnnouncements = { navigate(AppDestination.ANNOUNCEMENTS) },
                     onOpenFacilityBooking = { navigate(AppDestination.BOOKINGS) },
+                    onOpenMaintenance = { navigate(AppDestination.MAINTENANCE) },
+                    onOpenLostFound = { navigate(AppDestination.LOST_FOUND) },
                     onOpenSettings = { navigate(AppDestination.SETTINGS) },
                     onOpenUserDirectory = { navigate(AppDestination.USER_DIRECTORY) },
                     onOpenPendingActions = { navigate(AppDestination.PENDING_ACTIONS) },
                     onOpenApprovedOutcomes = { navigate(AppDestination.APPROVED_OUTCOMES) },
-                    onOpenVisitorForm = { navigate(AppDestination.ADD_VISITOR) },
-                    onReviewVisitor = { visitor, status ->
-                        visitorViewModel.review(visitor, status, role, currentProfile.id) {
-                            emitNotification(
-                                "VISITOR_REVIEWED",
-                                NotificationCategory.VISITOR,
-                                "Visitor pass $status",
-                                "${visitor.name}'s visitor request was $status.",
-                                AppDestination.ACCESS,
-                                visitor.residentId.takeIf { it.isNotBlank() },
-                                null,
-                                "USER"
-                            )
-                        }
-                    },
-                    onOpenPass = { visitor -> visitorViewModel.openPass(visitor, currentProfile.id) },
-                    onOpenVisitorDetail = { visitor ->
-                        focusedVisitorId = visitor.id
-                        navigate(AppDestination.VISITOR_DETAIL)
-                    },
-                    onClosePass = visitorViewModel::closePass,
+                    onOpenVisitorForm = { navigate(AppDestination.VISITOR_PARKING) },
                     onSignOut = onSignedOut
                 )
 
@@ -452,7 +489,7 @@ private fun AuthenticatedCondoTrack(
                     profile = currentProfile,
                     notificationsEnabled = notificationsEnabled,
                     darkMode = darkMode,
-                    onBack = { navigate(AppDestination.ACCESS) },
+                    onBack = ::goBack,
                     onEditProfile = { navigate(AppDestination.EDIT_PROFILE) },
                     onNotificationsChanged = onNotificationsChanged,
                     onDarkModeChanged = onDarkModeChanged
@@ -461,7 +498,7 @@ private fun AuthenticatedCondoTrack(
                 AppDestination.EDIT_PROFILE -> EditProfileScreen(
                     profile = currentProfile,
                     saving = profileState.saving,
-                    onBack = { navigate(AppDestination.SETTINGS) },
+                    onBack = ::goBack,
                     onUploadAvatar = { uri, resolver ->
                         profileViewModel.uploadAvatar(signedInProfile.id, uri, resolver)
                     },
@@ -470,7 +507,7 @@ private fun AuthenticatedCondoTrack(
                             userId = signedInProfile.id,
                             update = update
                         ) { saved ->
-                            if (saved) navigate(AppDestination.SETTINGS)
+                            if (saved) goBack()
                         }
                     }
                 )
@@ -484,7 +521,7 @@ private fun AuthenticatedCondoTrack(
                     saving = maintenanceState.saving,
                     processingId = maintenanceState.processingId,
                     initialRequestId = focusedMaintenanceRequestId,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
                     onRefresh = maintenanceViewModel::refresh,
                     onUpdateRequest = { request, update ->
@@ -558,7 +595,7 @@ private fun AuthenticatedCondoTrack(
                     residentUnit = currentProfile.unitCode ?: "",
                     bookings = bookingState.bookings,
                     facilities = bookingState.facilities,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onAddBooking = { booking ->
                         bookingViewModel.add(currentProfile, booking) {
                             emitNotification(
@@ -606,7 +643,7 @@ private fun AuthenticatedCondoTrack(
                     currentProfile = currentProfile,
                     items = lostFoundState.items,
                     loading = lostFoundState.loading,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onAddPost = { kind, title, description, contact, onPosted ->
                         lostFoundViewModel.addPost(
                             currentProfile,
@@ -655,7 +692,7 @@ private fun AuthenticatedCondoTrack(
                     role = role,
                     announcements = notificationState.announcements,
                     loading = notificationState.loading,
-                    onBack = goRoot,
+                    onBack = ::goBack,
                     onPost = { title, body, pinned ->
                         notificationViewModel.postAnnouncement(currentProfile, title, body, pinned)
                     },
@@ -675,9 +712,9 @@ private fun AuthenticatedCondoTrack(
                             onContinuePayment = { navigate(AppDestination.BILL_CHECKOUT) },
                             onOpenReceipt = { payment ->
                                 selectedReceiptNumber = payment.receiptNumber
-                                navigate(AppDestination.BILL_RECEIPT)
+                                navigateToReceipt()
                             },
-                            onBack = goRoot
+                            onBack = ::goBack
                         )
                     } else {
                         ManagementBillingScreen(
@@ -686,7 +723,7 @@ private fun AuthenticatedCondoTrack(
                             monthLabel = managementBillingState.monthLabel,
                             loading = managementBillingState.loading,
                             deletingBills = managementBillingState.deletingBills,
-                            onBack = goRoot,
+                            onBack = ::goBack,
                             onCreateBills = { navigate(AppDestination.CREATE_BILLS) },
                             onDeleteMonth = { password, onSuccess ->
                                 managementBillingViewModel.deleteMonthBills(password, onSuccess)
@@ -708,12 +745,12 @@ private fun AuthenticatedCondoTrack(
                             unitCode = currentProfile.unitCode ?: "",
                             selectedMethod = selectedPaymentMethod,
                             paying = billingState.paying,
-                            onBack = { navigate(AppDestination.BILLING) },
+                            onBack = ::goBack,
                             onMethodSelected = { selectedPaymentMethod = it },
                             onConfirm = { navigate(AppDestination.BILL_PAYMENT_REVIEW) }
                         )
                     } else {
-                        LaunchedEffect(Unit) { navigate(AppDestination.BILLING) }
+                        LaunchedEffect(Unit) { replaceDestination(AppDestination.BILLING) }
                     }
                 }
 
@@ -731,7 +768,7 @@ private fun AuthenticatedCondoTrack(
                             unitCode = currentProfile.unitCode ?: "",
                             paymentMethod = selectedPaymentMethod,
                             processing = billingState.paying,
-                            onBack = { navigate(AppDestination.BILL_CHECKOUT) },
+                            onBack = ::goBack,
                             onProcessPayment = {
                                 billingViewModel.pay(
                                     bill = bill,
@@ -759,12 +796,12 @@ private fun AuthenticatedCondoTrack(
                                         "ROLE"
                                     )
                                     selectedReceiptNumber = payment.receiptNumber
-                                    navigate(AppDestination.BILL_RECEIPT)
+                                    navigateToReceipt()
                                 }
                             }
                         )
                     } else {
-                        LaunchedEffect(Unit) { navigate(AppDestination.BILL_CHECKOUT) }
+                        LaunchedEffect(Unit) { replaceDestination(AppDestination.BILL_CHECKOUT) }
                     }
                 }
 
@@ -780,17 +817,17 @@ private fun AuthenticatedCondoTrack(
                             payment = payment,
                             bill = bill,
                             unitCode = currentProfile.unitCode ?: "",
-                            onBackToBills = { navigate(AppDestination.BILLING) },
-                            onBackHome = goRoot
+                            onBackToBills = ::goBack,
+                            onBackHome = ::goRoot
                         )
                     } else {
-                        LaunchedEffect(Unit) { navigate(AppDestination.BILLING) }
+                        LaunchedEffect(Unit) { replaceDestination(AppDestination.BILLING) }
                     }
                 }
 
                 AppDestination.USER_DIRECTORY -> UserDirectoryScreen(
                     profiles = profileState.profiles,
-                    onBack = { navigate(AppDestination.ACCESS) }
+                    onBack = ::goBack
                 )
 
                 AppDestination.PENDING_ACTIONS -> PendingActionsScreen(
@@ -800,7 +837,7 @@ private fun AuthenticatedCondoTrack(
                     visitorProcessingId = visitorState.processingId,
                     maintenanceProcessingId = maintenanceState.processingId,
                     bookingProcessingId = bookingState.processingId,
-                    onBack = { navigate(AppDestination.ACCESS) },
+                    onBack = ::goBack,
                     onVisitorDecision = { visitor, status ->
                         visitorViewModel.review(visitor, status, role, currentProfile.id) {
                             emitNotification(
@@ -840,7 +877,7 @@ private fun AuthenticatedCondoTrack(
                     bookings = bookingState.bookings,
                     maintenanceRequests = maintenanceState.requests,
                     bills = managementBillingState.paidBills,
-                    onBack = { navigate(AppDestination.ACCESS) }
+                    onBack = ::goBack
                 )
 
                 AppDestination.CREATE_BILLS -> CreateBillsScreen(
@@ -850,7 +887,7 @@ private fun AuthenticatedCondoTrack(
                     existingBills = managementBillingState.bills,
                     loading = managementBillingState.loading,
                     saving = managementBillingState.saving,
-                    onBack = { navigate(AppDestination.BILLING) },
+                    onBack = ::goBack,
                     onMonthSelected = managementBillingViewModel::selectMonth,
                     onIssue = { amount, dueDate ->
                         managementBillingViewModel.issueBills(
@@ -870,13 +907,13 @@ private fun AuthenticatedCondoTrack(
                                 "RESIDENT",
                                 "ROLE"
                             )
-                            navigate(AppDestination.BILLING)
+                            goBack()
                         }
                     }
                 )
 
                 AppDestination.NEW_REQUEST -> NewRequestScreen(
-                    onBack = { navigate(AppDestination.MAINTENANCE) },
+                    onBack = ::goBack,
                     submitting = maintenanceState.saving,
                     onSubmit = { category, title, description, urgency, photos ->
                         maintenanceViewModel.submitRequest(
@@ -910,15 +947,30 @@ private fun AuthenticatedCondoTrack(
                                 "MANAGEMENT",
                                 "ROLE"
                             )
-                            navigate(AppDestination.MAINTENANCE)
+                            goBack()
                             showRequestSubmitted = true
                         }
                     }
                 )
 
+                AppDestination.VISITOR_PARKING -> VisitorParkingScreen(
+                    visitors = visitorState.requests,
+                    loading = visitorState.loading,
+                    processingId = visitorState.processingId,
+                    activePass = visitorState.activePass,
+                    onBack = ::goBack,
+                    onAddVisitor = { navigate(AppDestination.ADD_VISITOR) },
+                    onOpenPass = { visitor -> visitorViewModel.openPass(visitor, currentProfile.id) },
+                    onOpenDetail = { visitor ->
+                        focusedVisitorId = visitor.id
+                        navigate(AppDestination.VISITOR_DETAIL)
+                    },
+                    onClosePass = visitorViewModel::closePass
+                )
+
                 AppDestination.ADD_VISITOR -> AddVisitorScreen(
                     submitting = visitorState.loading,
-                    onBack = { navigate(AppDestination.ACCESS) },
+                    onBack = ::goBack,
                     onSubmit = {
                         visitorViewModel.add(currentProfile, it) {
                             emitNotification(
@@ -926,7 +978,7 @@ private fun AuthenticatedCondoTrack(
                                 NotificationCategory.VISITOR,
                                 "Visitor request submitted",
                                 "${it.name} will be checked by management before arrival.",
-                                AppDestination.ACCESS,
+                                AppDestination.VISITOR_PARKING,
                                 currentProfile.id,
                                 null,
                                 "USER"
@@ -936,12 +988,12 @@ private fun AuthenticatedCondoTrack(
                                 NotificationCategory.VISITOR,
                                 "New visitor request",
                                 "${currentProfile.unitCode ?: "A resident"} requested a visitor pass for ${it.name}.",
-                                AppDestination.ACCESS,
+                                AppDestination.PENDING_ACTIONS,
                                 null,
                                 "MANAGEMENT",
                                 "ROLE"
                             )
-                            navigate(AppDestination.ACCESS)
+                            goBack()
                         }
                     }
                 )
@@ -953,11 +1005,11 @@ private fun AuthenticatedCondoTrack(
                             visitor = visitor,
                             onBack = {
                                 focusedVisitorId = null
-                                navigate(AppDestination.ACCESS)
+                                goBack()
                             }
                         )
                     } else {
-                        LaunchedEffect(Unit) { navigate(AppDestination.ACCESS) }
+                        LaunchedEffect(Unit) { goBack() }
                     }
                 }
             }

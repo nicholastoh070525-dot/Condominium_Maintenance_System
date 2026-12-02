@@ -39,7 +39,7 @@ class VisitorDateTimeRulesTest {
 
         assertNull(result.isoValue)
         assertEquals(
-            "Use 24-hour time such as 13:00.",
+            "Use 24-hour time in HH:mm format, such as 09:00.",
             result.timeError
         )
     }
@@ -48,6 +48,8 @@ class VisitorDateTimeRulesTest {
     fun timeInputFormatsDigitsAs24HourTime() {
         assertEquals("13:00", VisitorDateTimeRules.formatTimeInput("1300"))
         assertEquals("18:30", VisitorDateTimeRules.formatTimeInput("18:30"))
+        assertEquals("1300", VisitorDateTimeRules.normalizeTimeDigits("13:00"))
+        assertEquals("1300", VisitorDateTimeRules.normalizeTimeDigits("1300"))
     }
 
     @Test
@@ -100,5 +102,31 @@ class VisitorDateTimeRulesTest {
 
         assertNull(result.isoValue)
         assertNotNull(result.timeError)
+    }
+
+    @Test
+    fun strictTimeInputRejectsSingleDigitHour() {
+        val result = VisitorDateTimeRules.validate(
+            dateText = "15/11/2026",
+            timeText = "9:00",
+            nowMillis = now,
+            timeZone = timeZone
+        )
+
+        assertNull(result.isoValue)
+        assertEquals("Use 24-hour time in HH:mm format, such as 09:00.", result.timeError)
+    }
+
+    @Test
+    fun digitOnlyTimeInputIsAccepted() {
+        val result = VisitorDateTimeRules.validate(
+            dateText = "15/11/2026",
+            timeText = "1830",
+            nowMillis = now,
+            timeZone = timeZone
+        )
+
+        assertNotNull(result.isoValue)
+        assertEquals("15 Nov 2026 · 18:30", result.displayValue)
     }
 }

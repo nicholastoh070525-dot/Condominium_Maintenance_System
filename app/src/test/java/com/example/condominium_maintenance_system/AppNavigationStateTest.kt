@@ -1,0 +1,43 @@
+package com.example.condominium_maintenance_system
+
+import com.example.condominium_maintenance_system.ui.AppDestination
+import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppNavigationStateTest {
+    @Test
+    fun billsBackReturnsToTheScreenThatOpenedIt() {
+        val state = AppNavigationState(AppDestination.HOME)
+            .navigateTo(AppDestination.ACCESS)
+            .navigateTo(AppDestination.BILLING)
+
+        assertEquals(AppDestination.ACCESS, state.goBack(AppDestination.HOME).current)
+    }
+
+    @Test
+    fun receiptBackReturnsToBillingAfterCheckoutFlow() {
+        val state = AppNavigationState(AppDestination.HOME)
+            .navigateTo(AppDestination.ACCESS)
+            .navigateTo(AppDestination.BILLING)
+            .navigateTo(AppDestination.BILL_CHECKOUT)
+            .navigateTo(AppDestination.BILL_PAYMENT_REVIEW)
+            .navigateToReceipt()
+
+        val bills = state.goBack(AppDestination.HOME)
+        assertEquals(AppDestination.BILLING, bills.current)
+        assertEquals(AppDestination.ACCESS, bills.goBack(AppDestination.HOME).current)
+    }
+
+    @Test
+    fun selectingBottomTabClearsPreviousScreenHistory() {
+        val state = AppNavigationState(AppDestination.HOME)
+            .navigateTo(AppDestination.ACCESS)
+            .navigateTo(AppDestination.BILLING)
+            .selectTab(AppDestination.BOOKINGS)
+
+        assertTrue(state.backStack.isEmpty())
+        assertEquals(AppDestination.HOME, state.goBack(AppDestination.HOME).current)
+    }
+}

@@ -98,7 +98,7 @@ fun PaymentReceiptScreen(
                 DetailRow("Billing month", BillingRules.monthLabel(bill.month))
                 DetailRow("Amount", payment.amount)
                 DetailRow("Method", payment.method)
-                DetailRow("Paid at", displayPaidAt(payment.paidAt))
+                DetailRow("Paid at", BillingRules.formatPaymentTimestamp(payment.paidAt))
             }
         }
 
@@ -197,6 +197,3 @@ private fun DetailRow(label: String, value: String) {
         )
     }
 }
-
-private fun displayPaidAt(value: String): String =
-    value.replace("T", " ").take(16).ifBlank { "—" }

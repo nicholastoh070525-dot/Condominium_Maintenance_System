@@ -191,7 +191,7 @@ fun ApprovedOutcomesScreen(
                 items(completedVisitors, key = { "done-visitor-${it.id}" }) { visitor ->
                     OutcomeRow(
                         title = visitor.name,
-                        detail = "${visitor.unitCode} · ${visitor.visitorTimeLabel()}",
+                        detail = "${visitor.unitCode} · ${visitor.vehicleType} · ${visitor.visitorTimeLabel()}",
                         value = if (visitor.status == "COMPLETE") "Completed" else "Approved",
                         highlight = true
                     )
@@ -272,7 +272,7 @@ private fun PendingVisitorRow(
     CondoCard {
         Text(visitor.name, style = MaterialTheme.typography.labelLarge)
         Text(
-            "${visitor.unitCode} · ${visitor.visitorTimeLabel()} · ${visitor.plate}",
+            "${visitor.unitCode} · ${visitor.vehicleType} · ${visitor.visitorTimeLabel()} · ${visitor.plate}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
