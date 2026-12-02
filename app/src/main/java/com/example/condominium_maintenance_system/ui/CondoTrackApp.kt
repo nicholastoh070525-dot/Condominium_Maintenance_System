@@ -174,6 +174,7 @@ private fun AuthenticatedCondoTrack(
     var selectedReceiptNumber by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
     }
+    var homeDrawerOpen by rememberSaveable(signedInProfile.id) { mutableStateOf(false) }
     var showRequestSubmitted by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -303,7 +304,7 @@ private fun AuthenticatedCondoTrack(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (destination !in setOf(
+            if (!homeDrawerOpen && destination !in setOf(
                     AppDestination.NEW_REQUEST,
                     AppDestination.ADD_VISITOR,
                     AppDestination.SETTINGS,
@@ -358,7 +359,8 @@ private fun AuthenticatedCondoTrack(
                     },
                     onAnnouncementRead = {
                         notificationViewModel.markAnnouncementRead(it)
-                    }
+                    },
+                    onDrawerOpenChanged = { homeDrawerOpen = it }
                 )
 
                 AppDestination.NOTIFICATIONS -> NotificationHistoryScreen(

@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.WindowInsets
 import com.example.condominium_maintenance_system.ui.AppDestination
 import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
 import com.example.condominium_maintenance_system.ui.UserProfile
@@ -69,13 +74,18 @@ fun HomeScreen(
     notificationsEnabled: Boolean = true,
     onNavigate: (AppDestination) -> Unit,
     onOpenNotifications: () -> Unit,
-    onAnnouncementRead: (CommunityAnnouncement) -> Unit
+    onAnnouncementRead: (CommunityAnnouncement) -> Unit,
+    onDrawerOpenChanged: (Boolean) -> Unit = {}
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val navigate: (AppDestination) -> Unit = { destination ->
         scope.launch { drawerState.close() }
+        onDrawerOpenChanged(false)
         onNavigate(destination)
+    }
+    LaunchedEffect(drawerState.isOpen) {
+        onDrawerOpenChanged(drawerState.isOpen)
     }
 
     ModalNavigationDrawer(
@@ -362,14 +372,31 @@ private fun CondoTrackDrawer(
 ) {
     val modules = moduleItems(role)
     ModalDrawerSheet(
-        drawerContainerColor = MaterialTheme.colorScheme.background,
-        modifier = Modifier.fillMaxSize(0.84f)
+        drawerContainerColor = Color.Transparent,
+        modifier = Modifier
+            .fillMaxHeight()
+            .fillMaxWidth(0.88f),
+        windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(17.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.background
+                        )
+                    )
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BrandMark()
                 Spacer(Modifier.width(10.dp))
@@ -392,26 +419,36 @@ private fun CondoTrackDrawer(
             Spacer(Modifier.height(22.dp))
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = BluePale,
+                color = Color.Transparent,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier
+                        .background(
+                            Brush.linearGradient(listOf(BlueDeep, BlueBright)),
+                            RoundedCornerShape(22.dp)
+                        )
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Avatar(profile.avatarKey)
+                    Avatar(
+                        initials = profile.avatarKey,
+                        background = Color.White.copy(alpha = 0.16f),
+                        foreground = Color.White
+                    )
                     Spacer(Modifier.width(11.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             profile.fullName,
                             style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             profile.unitCode ?: profile.email,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.74f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -425,58 +462,111 @@ private fun CondoTrackDrawer(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
-            modules.forEach { item ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp)
-                        .clickable { onNavigate(item.destination) },
-                    shape = RoundedCornerShape(17.dp),
-                    color = Color.Transparent
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(39.dp)
-                                .background(item.symbolBackground, RoundedCornerShape(13.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(item.symbol, color = item.symbolColor)
-                        }
-                        Spacer(Modifier.width(11.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                item.detail,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (item.destination == AppDestination.NOTIFICATIONS && unreadCount > 0) {
-                            StatusPill(unreadCount.toString())
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Surface(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onNavigate(AppDestination.SETTINGS) },
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface
+                    .weight(1f),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Glyph(GlyphType.SETTINGS, MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(11.dp))
-                    Text("Settings & account", style = MaterialTheme.typography.labelLarge)
+                items(modules, key = { it.destination }) { item ->
+                    DrawerServiceRow(
+                        item = item,
+                        badgeCount = if (item.destination == AppDestination.NOTIFICATIONS) {
+                            unreadCount
+                        } else {
+                            0
+                        },
+                        onClick = { onNavigate(item.destination) }
+                    )
                 }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            ) {
+                Text(
+                    "Skyline Residences · CondoTrack",
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+}
+
+@Composable
+private fun DrawerServiceRow(
+    item: ModuleItem,
+    badgeCount: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(43.dp)
+                    .background(item.symbolBackground, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    item.symbol,
+                    color = item.symbolColor,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    item.detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .background(Coral, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (badgeCount > 9) "9+" else badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White
+                    )
+                }
+            } else {
+                Text(
+                    "›",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -493,13 +583,13 @@ private data class ModuleItem(
 
 private fun moduleItems(role: UserRole): List<ModuleItem> {
     val items = listOf(
-        ModuleItem("Notifications", "Your complete activity", "◉", BlueBright, BluePale, AppDestination.NOTIFICATIONS),
-        ModuleItem("Users & access", "Profile · visitors · roles", "◎", Purple, PurplePale, AppDestination.ACCESS),
+        ModuleItem("User profile", "Account, visitors and roles", "◎", Purple, PurplePale, AppDestination.ACCESS),
         ModuleItem("Maintenance", "Requests · work · schedule", "✦", Color(0xFFA05D49), CoralPale, AppDestination.MAINTENANCE),
         ModuleItem("Facility booking", "Availability · approvals", "▣", MaterialThemeColor.blue, BluePale, AppDestination.BOOKINGS),
         ModuleItem("Lost & found", "Lost · found · claimed", "⌕", Color(0xFF8B6C32), GoldPale, AppDestination.LOST_FOUND),
         ModuleItem("Announcements", "Community · notices", "◖", BlueDeep, BluePale, AppDestination.ANNOUNCEMENTS),
-        ModuleItem("Billing", "Maintenance fee · payments", "▤", Color(0xFF3E5FBF), BluePale, AppDestination.BILLING)
+        ModuleItem("Notifications", "Your complete activity", "◉", BlueBright, BluePale, AppDestination.NOTIFICATIONS),
+        ModuleItem("Setting", "Preferences and account", "⚙", Color(0xFF667085), Color(0xFFEDF2F9), AppDestination.SETTINGS)
     )
     return items
 }
