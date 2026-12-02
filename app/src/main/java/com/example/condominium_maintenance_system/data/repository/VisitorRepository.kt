@@ -115,6 +115,7 @@ class VisitorRepository {
         bay = "",
         status = status,
         id = id,
+        residentId = residentId,
         vehicleColor = vehicleColor,
         note = note,
         unitCode = unitCode,

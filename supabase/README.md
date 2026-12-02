@@ -1,5 +1,12 @@
 # CondoTrack Supabase setup using Table Editor
 
+> Notification and announcement setup:
+> run `migrations/202612010001_notifications_and_announcements.sql` in the SQL
+> Editor once. The resulting tables are visible in Table Editor as
+> `condotrack_notifications`, `condotrack_device_tokens`,
+> `condotrack_announcements`, and `condotrack_announcement_reads`.
+> See `docs/FIREBASE_PUSH_SETUP.md` for real Firebase Cloud Messaging setup.
+
 The CondoTrack app performs visitor approval, pass completion, and simulated payment updates directly from the Android app. SQL functions and triggers are not required.
 
 ## 1. Create the tables

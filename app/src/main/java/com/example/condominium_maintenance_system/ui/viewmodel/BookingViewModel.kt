@@ -48,7 +48,11 @@ class BookingViewModel(
         }
     }
 
-    fun add(profile: UserProfile, booking: FacilityBooking) {
+    fun add(
+        profile: UserProfile,
+        booking: FacilityBooking,
+        onSubmitted: () -> Unit = {}
+    ) {
         val taken = _state.value.bookings.any {
             it.overlaps(booking.facility, booking.date, booking.startMinute, booking.endMinute)
         }
@@ -70,6 +74,7 @@ class BookingViewModel(
                             message = "Facility booking request submitted."
                         )
                     }
+                    onSubmitted()
                 }
                 .onFailure { error ->
                     _state.update {
@@ -82,7 +87,11 @@ class BookingViewModel(
         }
     }
 
-    fun updateStatus(booking: FacilityBooking, status: String) {
+    fun updateStatus(
+        booking: FacilityBooking,
+        status: String,
+        onUpdated: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(error = null, processingId = booking.id) }
             runCatching {
@@ -97,6 +106,7 @@ class BookingViewModel(
                             message = "Booking $status."
                         )
                     }
+                    onUpdated()
                 }
                 .onFailure { error ->
                     _state.update {

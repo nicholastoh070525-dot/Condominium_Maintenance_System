@@ -1,5 +1,8 @@
 package com.example.condominium_maintenance_system.ui.screens.requests
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -33,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
@@ -55,6 +62,7 @@ import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import java.io.File
 
 private const val MAX_PHOTOS = 4
 
@@ -64,17 +72,66 @@ fun NewRequestScreen(
     submitting: Boolean = false,
     onSubmit: (String, String, String, String, List<Uri>) -> Unit
 ) {
+    val context = LocalContext.current
     var category by remember { mutableStateOf("Plumbing") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var urgency by remember { mutableStateOf("Normal") }
     var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showPhotoSource by remember { mutableStateOf(false) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraMessage by remember { mutableStateOf<String?>(null) }
     val categories = listOf("Plumbing", "Electrical", "Air-con", "Lift", "Common area", "Other")
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { selected ->
         if (selected != null) {
             photos = (photos + selected).distinct().take(MAX_PHOTOS)
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        if (success && capturedUri != null) {
+            photos = (photos + capturedUri).distinct().take(MAX_PHOTOS)
+            cameraMessage = null
+        } else if (!success) {
+            cameraMessage = "No photo was captured. You can try again or choose from Gallery."
+        }
+        pendingCameraUri = null
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val cameraUri = runCatching { createCameraPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraMessage = "Camera permission is required to take a photo. You can still choose from Gallery."
+        }
+    }
+
+    fun openCamera() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            val cameraUri = runCatching { createCameraPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -188,6 +245,14 @@ fun NewRequestScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                cameraMessage?.let { message ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Spacer(Modifier.height(9.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -229,13 +294,7 @@ fun NewRequestScreen(
                                 .size(94.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
-                                .clickable {
-                                    photoPicker.launch(
-                                        PickVisualMediaRequest(
-                                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                                        )
-                                    )
-                                },
+                                .clickable { showPhotoSource = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -272,6 +331,103 @@ fun NewRequestScreen(
             }
         }
     }
+
+    if (showPhotoSource) {
+        PhotoSourceDialog(
+            onDismiss = { showPhotoSource = false },
+            onGallery = {
+                showPhotoSource = false
+                photoPicker.launch(
+                    PickVisualMediaRequest(
+                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            onCamera = {
+                showPhotoSource = false
+                openCamera()
+            }
+        )
+    }
+}
+
+@Composable
+private fun PhotoSourceDialog(
+    onDismiss: () -> Unit,
+    onGallery: () -> Unit,
+    onCamera: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a photo", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                PhotoSourceOption(
+                    title = "Choose from gallery",
+                    detail = "Select an existing photo from this phone.",
+                    glyph = GlyphType.UPLOAD,
+                    onClick = onGallery
+                )
+                PhotoSourceOption(
+                    title = "Take a photo",
+                    detail = "Open the camera and capture the maintenance issue.",
+                    glyph = GlyphType.CAMERA,
+                    onClick = onCamera
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun PhotoSourceOption(
+    title: String,
+    detail: String,
+    glyph: GlyphType,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .clickable(onClick = onClick)
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Glyph(glyph, MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun createCameraPhotoUri(context: Context): Uri {
+    val directory = File(context.cacheDir, "camera").apply { mkdirs() }
+    val photo = File.createTempFile("condotrack_", ".jpg", directory)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        photo
+    )
 }
 
 @Composable

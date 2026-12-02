@@ -109,6 +109,7 @@ class BookingRepository {
         slot = slot,
         status = status,
         id = id,
+        residentId = residentId,
         residentName = residentName,
         startMinute = startMinute,
         endMinute = endMinute

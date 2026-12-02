@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -137,7 +139,8 @@ fun RequestsScreen(
     var detailRequest by remember { mutableStateOf<MaintenanceRequest?>(null) }
     var manageRequest by remember { mutableStateOf<MaintenanceRequest?>(null) }
     var deleteRequest by remember { mutableStateOf<MaintenanceRequest?>(null) }
-    var selectedPhotoUrl by remember { mutableStateOf<String?>(null) }
+    var viewerPhotos by remember { mutableStateOf<List<String>>(emptyList()) }
+    var viewerInitialIndex by remember { mutableIntStateOf(0) }
     var showCreateTask by remember { mutableStateOf(false) }
     var completeTask by remember { mutableStateOf<MaintenanceTask?>(null) }
     LaunchedEffect(initialRequestId, requests) {
@@ -426,7 +429,10 @@ fun RequestsScreen(
             request = latest,
             role = role,
             onDismiss = { detailRequest = null },
-            onPhotoClick = { selectedPhotoUrl = it },
+            onPhotoClick = { photos, initialIndex ->
+                viewerPhotos = photos
+                viewerInitialIndex = initialIndex
+            },
             onDelete = if (
                 role == UserRole.RESIDENT &&
                 MaintenanceRules.canDeleteRequest(
@@ -465,10 +471,11 @@ fun RequestsScreen(
         )
     }
 
-    selectedPhotoUrl?.let { photoUrl ->
+    if (viewerPhotos.isNotEmpty()) {
         PhotoViewerDialog(
-            photoUrl = photoUrl,
-            onDismiss = { selectedPhotoUrl = null }
+            photoUrls = viewerPhotos,
+            initialIndex = viewerInitialIndex,
+            onDismiss = { viewerPhotos = emptyList() }
         )
     }
 
@@ -953,7 +960,7 @@ private fun RequestDetailDialog(
     request: MaintenanceRequest,
     role: UserRole,
     onDismiss: () -> Unit,
-    onPhotoClick: (String) -> Unit,
+    onPhotoClick: (List<String>, Int) -> Unit,
     onDelete: (() -> Unit)?,
     manageLabel: String?,
     onManage: (() -> Unit)?
@@ -1035,7 +1042,7 @@ private fun RequestDetailDialog(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            request.photoUrls.forEach { url ->
+                            request.photoUrls.forEachIndexed { index, url ->
                                 AsyncImage(
                                     model = url,
                                     contentDescription = "Maintenance issue photo",
@@ -1044,7 +1051,7 @@ private fun RequestDetailDialog(
                                         .width(142.dp)
                                         .height(104.dp)
                                         .clip(RoundedCornerShape(15.dp))
-                                        .clickable { onPhotoClick(url) }
+                                        .clickable { onPhotoClick(request.photoUrls, index) }
                                 )
                             }
                         }
@@ -1119,23 +1126,13 @@ private fun ConfirmDeleteComplaintDialog(
 
 @Composable
 private fun PhotoViewerDialog(
-    photoUrl: String,
+    photoUrls: List<String>,
+    initialIndex: Int,
     onDismiss: () -> Unit
 ) {
-    var scale by remember(photoUrl) { mutableFloatStateOf(1f) }
-    var offsetX by remember(photoUrl) { mutableFloatStateOf(0f) }
-    var offsetY by remember(photoUrl) { mutableFloatStateOf(0f) }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-        val newScale = (scale * zoomChange).coerceIn(1f, 5f)
-        scale = newScale
-        if (newScale > 1f) {
-            offsetX += panChange.x
-            offsetY += panChange.y
-        } else {
-            offsetX = 0f
-            offsetY = 0f
-        }
-    }
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, photoUrls.lastIndex)
+    ) { photoUrls.size }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1151,21 +1148,12 @@ private fun PhotoViewerDialog(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            AsyncImage(
-                model = photoUrl,
-                contentDescription = "Complaint photo enlarged",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 64.dp)
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offsetX,
-                        translationY = offsetY
-                    )
-                    .transformable(transformState)
-            )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                ZoomableComplaintPhoto(photoUrls[page])
+            }
 
             Row(
                 modifier = Modifier
@@ -1176,12 +1164,16 @@ private fun PhotoViewerDialog(
             ) {
                 Column {
                     Text(
-                        "Complaint photo",
+                        "Photo ${pagerState.currentPage + 1} of ${photoUrls.size}",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
                     Text(
-                        "Pinch to zoom",
+                        if (photoUrls.size > 1) {
+                            "Swipe for more photos · Pinch to zoom"
+                        } else {
+                            "Pinch to zoom"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.7f)
                     )
@@ -1204,24 +1196,79 @@ private fun PhotoViewerDialog(
                 }
             }
 
-            if (scale > 1f) {
-                Text(
-                    "Reset zoom",
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 22.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .clickable {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        }
-                        .padding(horizontal = 17.dp, vertical = 9.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White
-                )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(photoUrls.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        Modifier
+                            .width(if (selected) 20.dp else 7.dp)
+                            .height(7.dp)
+                            .background(
+                                if (selected) Color.White else Color.White.copy(alpha = 0.38f),
+                                CircleShape
+                            )
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun ZoomableComplaintPhoto(photoUrl: String) {
+    var scale by remember(photoUrl) { mutableFloatStateOf(1f) }
+    var offsetX by remember(photoUrl) { mutableFloatStateOf(0f) }
+    var offsetY by remember(photoUrl) { mutableFloatStateOf(0f) }
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+        scale = newScale
+        if (newScale > 1f) {
+            offsetX += panChange.x
+            offsetY += panChange.y
+        } else {
+            offsetX = 0f
+            offsetY = 0f
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = photoUrl,
+            contentDescription = "Complaint photo enlarged",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 72.dp)
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offsetX,
+                    translationY = offsetY
+                )
+                .transformable(transformState)
+        )
+        if (scale > 1f) {
+            Text(
+                "Reset zoom",
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 50.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .clickable {
+                        scale = 1f
+                        offsetX = 0f
+                        offsetY = 0f
+                    }
+                    .padding(horizontal = 17.dp, vertical = 9.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White
+            )
         }
     }
 }
@@ -1290,55 +1337,97 @@ private fun MaintenanceResponseBlock(
     request: MaintenanceRequest,
     requestStatus: String
 ) {
-    val backgroundColor = when (requestStatus) {
-        "COMPLETED" -> SuccessPale.copy(alpha = 0.55f)
-        "IN_PROGRESS" -> BluePale.copy(alpha = 0.65f)
-        else -> MaterialTheme.colorScheme.surface
-    }
     val accentColor = when (requestStatus) {
         "COMPLETED" -> Success
         "IN_PROGRESS" -> MaterialTheme.colorScheme.primary
         else -> Gold
     }
     val heading = when (requestStatus) {
-        "COMPLETED" -> "Maintenance completed"
-        "IN_PROGRESS" -> "Maintenance in progress"
-        else -> "Waiting for assignment"
+        "COMPLETED" -> "Work completed"
+        "IN_PROGRESS" -> "Work is in progress"
+        else -> "Waiting for management"
     }
     val summary = when (requestStatus) {
-        "COMPLETED" -> "The repair is complete. Review the work report below."
-        "IN_PROGRESS" -> "Management has assigned this complaint and scheduled the visit."
-        else -> "Management has not assigned a technician yet. Updates will appear here."
+        "COMPLETED" -> "The repair is complete. The work report is available below."
+        "IN_PROGRESS" -> "A technician has been assigned and the visit has been scheduled."
+        else -> "Management has not assigned a technician yet."
+    }
+    val nextStep = when (requestStatus) {
+        "COMPLETED" -> "No further action is required. Management will contact you if follow-up work is needed."
+        "IN_PROGRESS" -> "After the repair, management will add a completion report and update the status."
+        else -> "Management will assign a technician, choose a visit time and begin the work."
     }
 
-    DetailBlock(color = backgroundColor) {
+    DetailBlock(color = MaterialTheme.colorScheme.surfaceVariant) {
         DetailBlockTitle(
             title = "Maintenance response",
             glyph = if (requestStatus == "COMPLETED") GlyphType.CHECK else GlyphType.WORK,
             color = accentColor
         )
         Spacer(Modifier.height(10.dp))
-        Text(heading, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(3.dp))
+        StatusPill(
+            MaintenanceRules.requestStatusLabel(requestStatus),
+            requestStatusTone(requestStatus)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            heading,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(4.dp))
         Text(
             summary,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(13.dp))
-        DetailInfoRow(
-            label = "Technician",
-            value = request.technicianName?.takeIf { it.isNotBlank() } ?: "Not assigned"
+        Text(
+            "WORK DETAILS",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(10.dp))
-        DetailInfoRow(
+        Spacer(Modifier.height(8.dp))
+        ResponseDetailRow(
+            label = "Technician",
+            value = request.technicianName?.takeIf { it.isNotBlank() } ?: "Not assigned",
+            glyph = GlyphType.ACCOUNT,
+            accent = accentColor
+        )
+        Spacer(Modifier.height(8.dp))
+        ResponseDetailRow(
             label = "Scheduled visit",
             value = if (request.scheduledAt.isNullOrBlank()) {
                 "Not scheduled"
             } else {
                 MaintenanceRules.dateTimeSummary(request.scheduledAt)
-            }
+            },
+            glyph = GlyphType.CALENDAR,
+            accent = accentColor
         )
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    "WHAT HAPPENS NEXT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    nextStep,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
         if (!request.report.isNullOrBlank()) {
             Spacer(Modifier.height(14.dp))
             Surface(
@@ -1348,7 +1437,7 @@ private fun MaintenanceResponseBlock(
             ) {
                 Column(Modifier.padding(13.dp)) {
                     Text(
-                        "WORK REPORT",
+                        "COMPLETION REPORT",
                         style = MaterialTheme.typography.labelSmall,
                         color = Success,
                         fontWeight = FontWeight.Bold
@@ -1356,9 +1445,53 @@ private fun MaintenanceResponseBlock(
                     Spacer(Modifier.height(5.dp))
                     Text(
                         request.report,
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp)
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResponseDetailRow(
+    label: String,
+    value: String,
+    glyph: GlyphType,
+    accent: Color
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(accent.copy(alpha = 0.13f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Glyph(glyph, accent, modifier = Modifier.size(16.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

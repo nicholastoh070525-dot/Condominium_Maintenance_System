@@ -68,7 +68,9 @@ enum class GlyphType {
     WARNING,
     CLOSE,
     UPLOAD,
-    SETTINGS
+    CAMERA,
+    SETTINGS,
+    MENU
 }
 
 @Composable
@@ -293,7 +295,34 @@ fun Glyph(
                 line(0.8f, 0.86f, 0.8f, 0.72f)
             }
 
+            GlyphType.CAMERA -> {
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(w * 0.1f, h * 0.28f),
+                    size = Size(w * 0.8f, h * 0.56f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.1f),
+                    style = stroke
+                )
+                path {
+                    moveTo(w * 0.32f, h * 0.28f)
+                    lineTo(w * 0.38f, h * 0.17f)
+                    lineTo(w * 0.62f, h * 0.17f)
+                    lineTo(w * 0.68f, h * 0.28f)
+                }
+                drawCircle(
+                    tint,
+                    radius = w * 0.15f,
+                    center = Offset(w * 0.5f, h * 0.56f),
+                    style = stroke
+                )
+            }
+
             GlyphType.SETTINGS -> Unit
+            GlyphType.MENU -> {
+                listOf(0.25f, 0.5f, 0.75f).forEach { y ->
+                    line(0.22f, y, 0.78f, y)
+                }
+            }
         }
     }
 }

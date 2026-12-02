@@ -1,14 +1,19 @@
 package com.example.condominium_maintenance_system
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.ui.CondoTrackApp
+import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
 import com.example.condominium_maintenance_system.ui.MaintenanceFee
 import com.example.condominium_maintenance_system.ui.PaymentRecord
 import com.example.condominium_maintenance_system.ui.UserProfile
@@ -44,6 +50,19 @@ class MainActivity : ComponentActivity() {
             }
             var notificationsEnabled by remember {
                 mutableStateOf(settingsStore.notificationsEnabled)
+            }
+            val notificationPermission = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    settingsStore.setNotificationsEnabled(false)
+                    notificationsEnabled = false
+                }
+            }
+            LaunchedEffect(notificationsEnabled) {
+                if (notificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
 
             Condominium_Maintenance_SystemTheme(darkTheme = darkMode) {
@@ -92,9 +111,14 @@ fun ResidentDashboardPreview() {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             HomeScreen(
                 role = UserRole.RESIDENT,
+                profile = previewResident(),
+                announcements = previewAnnouncements(),
+                unreadCount = 3,
+                loading = false,
                 notificationsEnabled = true,
                 onNavigate = {},
-                onOpenNotifications = {}
+                onOpenNotifications = {},
+                onAnnouncementRead = {}
             )
         }
     }
@@ -107,9 +131,14 @@ fun ManagementDashboardPreview() {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             HomeScreen(
                 role = UserRole.MANAGEMENT,
+                profile = previewManagement(),
+                announcements = previewAnnouncements(),
+                unreadCount = 2,
+                loading = false,
                 notificationsEnabled = true,
                 onNavigate = {},
-                onOpenNotifications = {}
+                onOpenNotifications = {},
+                onAnnouncementRead = {}
             )
         }
     }
@@ -241,4 +270,33 @@ private fun previewResident() = UserProfile(
     unitId = "unit-a1512",
     unitCode = "A-15-12",
     avatarKey = "AM"
+)
+
+private fun previewManagement() = UserProfile(
+    id = "manager",
+    fullName = "Nadia Safiya",
+    email = "management@condotrack.my",
+    phone = "+60 12 777 0198",
+    role = UserRole.MANAGEMENT,
+    avatarKey = "NS"
+)
+
+private fun previewAnnouncements() = listOf(
+    CommunityAnnouncement(
+        id = "preview-1",
+        authorId = "manager",
+        authorName = "Nadia Safiya · Management",
+        title = "Water supply interruption on 8 November",
+        body = "Water will be unavailable from 10:00 AM to 2:00 PM while the booster pump is serviced.",
+        pinned = true,
+        createdAt = "2026-11-14T10:00:00Z"
+    ),
+    CommunityAnnouncement(
+        id = "preview-2",
+        authorId = "manager",
+        authorName = "Nadia Safiya · Management",
+        title = "Fire alarm inspection this Friday",
+        body = "Access to each unit is required for approximately 15 minutes.",
+        createdAt = "2026-11-13T09:00:00Z"
+    )
 )

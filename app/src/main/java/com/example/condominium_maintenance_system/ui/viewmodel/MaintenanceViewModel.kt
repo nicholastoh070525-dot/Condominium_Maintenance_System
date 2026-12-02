@@ -105,7 +105,11 @@ class MaintenanceViewModel(
         }
     }
 
-    fun updateRequest(request: MaintenanceRequest, update: MaintenanceRequestUpdate) {
+    fun updateRequest(
+        request: MaintenanceRequest,
+        update: MaintenanceRequestUpdate,
+        onUpdated: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = request.id, error = null, message = null) }
             runCatching {
@@ -121,6 +125,7 @@ class MaintenanceViewModel(
                             message = "Maintenance request updated."
                         )
                     }
+                    onUpdated()
                 }
                 .onFailure { error ->
                     _state.update {
@@ -133,7 +138,11 @@ class MaintenanceViewModel(
         }
     }
 
-    fun deleteRequest(request: MaintenanceRequest, residentId: String) {
+    fun deleteRequest(
+        request: MaintenanceRequest,
+        residentId: String,
+        onDeleted: () -> Unit = {}
+    ) {
         if (request.residentId != residentId) {
             _state.update { it.copy(error = "You can only delete your own complaints.") }
             return
@@ -157,6 +166,7 @@ class MaintenanceViewModel(
                             }
                         )
                     }
+                    onDeleted()
                 }
                 .onFailure { error ->
                     _state.update {
@@ -169,7 +179,11 @@ class MaintenanceViewModel(
         }
     }
 
-    fun createTask(profile: UserProfile, draft: MaintenanceTaskDraft) {
+    fun createTask(
+        profile: UserProfile,
+        draft: MaintenanceTaskDraft,
+        onCreated: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = null, message = null) }
             runCatching {
@@ -185,6 +199,7 @@ class MaintenanceViewModel(
                             message = "Maintenance task scheduled."
                         )
                     }
+                    onCreated()
                 }
                 .onFailure { error ->
                     _state.update {
@@ -201,7 +216,8 @@ class MaintenanceViewModel(
         task: MaintenanceTask,
         managerId: String,
         status: String,
-        report: String?
+        report: String?,
+        onUpdated: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = task.id, error = null, message = null) }
@@ -222,6 +238,7 @@ class MaintenanceViewModel(
                             }
                         )
                     }
+                    onUpdated()
                 }
                 .onFailure { error ->
                     _state.update {

@@ -66,7 +66,13 @@ class VisitorViewModel(
         }
     }
 
-    fun review(request: VisitorRequest, status: String, role: UserRole, userId: String) {
+    fun review(
+        request: VisitorRequest,
+        status: String,
+        role: UserRole,
+        userId: String,
+        onReviewed: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = request.id, error = null) }
             runCatching {
@@ -82,6 +88,7 @@ class VisitorViewModel(
                             message = "Visitor request $status."
                         )
                     }
+                    onReviewed()
                 }
                 .onFailure { error ->
                     _state.update {

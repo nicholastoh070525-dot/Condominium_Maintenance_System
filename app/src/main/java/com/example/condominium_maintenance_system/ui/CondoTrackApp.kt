@@ -41,6 +41,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.BillingSelectionRules
 import com.example.condominium_maintenance_system.data.model.ManagementOverviewRules
+import com.example.condominium_maintenance_system.data.repository.NotificationRepository
+import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
@@ -61,6 +63,7 @@ import com.example.condominium_maintenance_system.ui.screens.billing.PaymentRece
 import com.example.condominium_maintenance_system.ui.screens.booking.BookingScreen
 import com.example.condominium_maintenance_system.ui.screens.community.CommunityScreen
 import com.example.condominium_maintenance_system.ui.screens.home.HomeScreen
+import com.example.condominium_maintenance_system.ui.screens.notifications.NotificationHistoryScreen
 import com.example.condominium_maintenance_system.ui.screens.requests.NewRequestScreen
 import com.example.condominium_maintenance_system.ui.screens.requests.RequestSubmittedDialog
 import com.example.condominium_maintenance_system.ui.screens.requests.RequestsScreen
@@ -72,6 +75,7 @@ import com.example.condominium_maintenance_system.ui.viewmodel.BillingViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.BookingViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.MaintenanceViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ManagementBillingViewModel
+import com.example.condominium_maintenance_system.ui.viewmodel.NotificationViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ProfileViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.VisitorViewModel
 import kotlinx.coroutines.launch
@@ -134,6 +138,9 @@ private fun AuthenticatedCondoTrack(
     val maintenanceViewModel: MaintenanceViewModel = viewModel(key = "maintenance:${signedInProfile.id}")
     val managementBillingViewModel: ManagementBillingViewModel =
         viewModel(key = "management-billing:${signedInProfile.id}")
+    val notificationViewModel: NotificationViewModel =
+        viewModel(key = "notifications:${signedInProfile.id}")
+    val notificationRepository = remember { NotificationRepository() }
 
     val profileState by profileViewModel.state.collectAsState()
     val visitorState by visitorViewModel.state.collectAsState()
@@ -141,16 +148,14 @@ private fun AuthenticatedCondoTrack(
     val bookingState by bookingViewModel.state.collectAsState()
     val maintenanceState by maintenanceViewModel.state.collectAsState()
     val managementBillingState by managementBillingViewModel.state.collectAsState()
+    val notificationState by notificationViewModel.state.collectAsState()
     val currentProfile = profileState.profile
         ?.takeIf { it.id == signedInProfile.id }
         ?: signedInProfile
     val role = signedInProfile.role
 
     var destination by rememberSaveable(signedInProfile.id) {
-        mutableStateOf(
-            if (role == UserRole.MANAGEMENT) AppDestination.MAINTENANCE
-            else AppDestination.HOME
-        )
+        mutableStateOf(AppDestination.HOME)
     }
     var focusedMaintenanceRequestId by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
@@ -173,6 +178,32 @@ private fun AuthenticatedCondoTrack(
     val showMessage: (String) -> Unit = { message ->
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
+    val emitNotification: (
+        String,
+        NotificationCategory,
+        String,
+        String,
+        AppDestination,
+        String?,
+        String?,
+        String
+    ) -> Unit = { eventType, category, title, body, route, recipientId, recipientRole, audience ->
+        scope.launch {
+            notificationRepository.emit(
+                notificationViewModel.event(
+                    eventType = eventType,
+                    category = category,
+                    title = title,
+                    body = body,
+                    route = route,
+                    recipientId = recipientId,
+                    recipientRole = recipientRole,
+                    audience = audience
+                )
+            )
+            notificationViewModel.refresh()
+        }
+    }
 
     val lostItems = remember {
         mutableStateListOf(
@@ -180,23 +211,7 @@ private fun AuthenticatedCondoTrack(
             LostFoundItem("Black compact umbrella", "Found at Tower B lift lobby · Yesterday", "Unclaimed", "Found")
         )
     }
-    val notices = remember {
-        mutableStateListOf(
-            CommunityNotice(
-                title = "Water supply interruption on 8 November",
-                body = "Water will be unavailable from 10:00 AM to 2:00 PM.",
-                time = "Pinned",
-                pinned = true
-            ),
-            CommunityNotice(
-                title = "Fire alarm inspection this Friday",
-                body = "Access to each unit is required for about 15 minutes.",
-                time = "Community"
-            )
-        )
-    }
-
-    LaunchedEffect(signedInProfile.id, role, currentProfile.unitId) {
+    LaunchedEffect(signedInProfile.id, role, currentProfile.unitId, notificationsEnabled) {
         profileViewModel.load(signedInProfile.id, role)
         visitorViewModel.load(role, signedInProfile.id)
         bookingViewModel.load()
@@ -206,6 +221,9 @@ private fun AuthenticatedCondoTrack(
         } else if (role == UserRole.MANAGEMENT) {
             managementBillingViewModel.load()
         }
+        notificationViewModel.load(currentProfile)
+        notificationViewModel.sendWelcomeOnce(currentProfile)
+        if (notificationsEnabled) PushTokenSync.sync(context)
     }
 
     LaunchedEffect(profileState.message, profileState.error) {
@@ -235,6 +253,12 @@ private fun AuthenticatedCondoTrack(
             managementBillingViewModel.clearFeedback()
         }
     }
+    LaunchedEffect(notificationState.message, notificationState.error) {
+        (notificationState.error ?: notificationState.message)?.let {
+            showMessage(it)
+            notificationViewModel.clearFeedback()
+        }
+    }
     LaunchedEffect(destination, role) {
         if (role == UserRole.MANAGEMENT &&
             destination in setOf(AppDestination.BILLING, AppDestination.APPROVED_OUTCOMES)
@@ -256,11 +280,7 @@ private fun AuthenticatedCondoTrack(
     }
 
     fun navigate(next: AppDestination) {
-        destination = if (role == UserRole.MANAGEMENT && next == AppDestination.HOME) {
-            AppDestination.MAINTENANCE
-        } else {
-            next
-        }
+        destination = next
     }
 
     val pendingActionCount = ManagementOverviewRules.pendingCount(
@@ -318,20 +338,34 @@ private fun AuthenticatedCondoTrack(
                 )
         ) {
             val goRoot = {
-                destination = if (role == UserRole.MANAGEMENT) {
-                    AppDestination.MAINTENANCE
-                } else {
-                    AppDestination.HOME
-                }
+                destination = AppDestination.HOME
             }
             when (destination) {
                 AppDestination.HOME -> HomeScreen(
                     role = role,
+                    profile = currentProfile,
+                    announcements = notificationState.announcements,
+                    unreadCount = notificationState.unreadCount,
+                    loading = notificationState.loading,
                     notificationsEnabled = notificationsEnabled,
                     onNavigate = ::navigate,
                     onOpenNotifications = {
-                        if (role == UserRole.RESIDENT) navigate(AppDestination.ANNOUNCEMENTS)
-                        else showMessage("No urgent management notifications right now.")
+                        notificationViewModel.refresh()
+                        navigate(AppDestination.NOTIFICATIONS)
+                    },
+                    onAnnouncementRead = { announcement ->
+                        notificationViewModel.markAnnouncementRead(announcement)
+                    }
+                )
+
+                AppDestination.NOTIFICATIONS -> NotificationHistoryScreen(
+                    notifications = notificationState.notifications,
+                    loading = notificationState.loading,
+                    onBack = goRoot,
+                    onMarkAllRead = notificationViewModel::markAllRead,
+                    onOpen = { notification ->
+                        notificationViewModel.markRead(notification)
+                        navigate(notification.route)
                     }
                 )
 
@@ -358,7 +392,18 @@ private fun AuthenticatedCondoTrack(
                     onOpenApprovedOutcomes = { navigate(AppDestination.APPROVED_OUTCOMES) },
                     onOpenVisitorForm = { navigate(AppDestination.ADD_VISITOR) },
                     onReviewVisitor = { visitor, status ->
-                        visitorViewModel.review(visitor, status, role, currentProfile.id)
+                        visitorViewModel.review(visitor, status, role, currentProfile.id) {
+                            emitNotification(
+                                "VISITOR_REVIEWED",
+                                NotificationCategory.VISITOR,
+                                "Visitor pass $status",
+                                "${visitor.name}'s visitor request for ${visitor.visitTime} was $status.",
+                                AppDestination.ACCESS,
+                                visitor.residentId.takeIf { it.isNotBlank() },
+                                null,
+                                "USER"
+                            )
+                        }
                     },
                     onOpenPass = { visitor -> visitorViewModel.openPass(visitor, currentProfile.id) },
                     onOpenVisitorDetail = { visitor ->
@@ -408,18 +453,68 @@ private fun AuthenticatedCondoTrack(
                     onBack = goRoot,
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
                     onRefresh = maintenanceViewModel::refresh,
-                    onUpdateRequest = maintenanceViewModel::updateRequest,
-                    onDeleteRequest = { request ->
-                        maintenanceViewModel.deleteRequest(request, currentProfile.id)
+                    onUpdateRequest = { request, update ->
+                        maintenanceViewModel.updateRequest(request, update) {
+                            val statusLabel = update.status.replace('_', ' ').lowercase()
+                                .replaceFirstChar { it.uppercase() }
+                            emitNotification(
+                                "MAINTENANCE_STATUS",
+                                NotificationCategory.MAINTENANCE,
+                                "Maintenance request $statusLabel",
+                                "${request.title}: your request status was updated.",
+                                AppDestination.MAINTENANCE,
+                                request.residentId,
+                                null,
+                                "USER"
+                            )
+                        }
                     },
-                    onCreateTask = { maintenanceViewModel.createTask(currentProfile, it) },
+                    onDeleteRequest = { request ->
+                        maintenanceViewModel.deleteRequest(request, currentProfile.id) {
+                            emitNotification(
+                                "MAINTENANCE_DELETED",
+                                NotificationCategory.MAINTENANCE,
+                                "Request deleted",
+                                "${request.title} was removed from your active requests.",
+                                AppDestination.MAINTENANCE,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                        }
+                    },
+                    onCreateTask = {
+                        maintenanceViewModel.createTask(currentProfile, it) {
+                            emitNotification(
+                                "MAINTENANCE_TASK_CREATED",
+                                NotificationCategory.MAINTENANCE,
+                                "Maintenance task scheduled",
+                                "${it.title} has been added to the maintenance calendar.",
+                                AppDestination.MAINTENANCE,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                        }
+                    },
                     onUpdateTask = { task, status, report ->
                         maintenanceViewModel.updateTask(
                             task = task,
                             managerId = currentProfile.id,
                             status = status,
                             report = report
-                        )
+                        ) {
+                            emitNotification(
+                                "MAINTENANCE_TASK_STATUS",
+                                NotificationCategory.MAINTENANCE,
+                                if (status == "COMPLETED") "Task completed" else "Task started",
+                                "${task.title} is now ${status.replace('_', ' ').lowercase()}.",
+                                AppDestination.MAINTENANCE,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                        }
                     },
                     onInitialRequestHandled = { focusedMaintenanceRequestId = null }
                 )
@@ -430,8 +525,44 @@ private fun AuthenticatedCondoTrack(
                     bookings = bookingState.bookings,
                     facilities = bookingState.facilities,
                     onBack = goRoot,
-                    onAddBooking = { bookingViewModel.add(currentProfile, it) },
-                    onBookingAction = { target, status -> bookingViewModel.updateStatus(target, status) },
+                    onAddBooking = {
+                        bookingViewModel.add(currentProfile, it) {
+                            emitNotification(
+                                "BOOKING_SUBMITTED",
+                                NotificationCategory.BOOKING,
+                                "Booking request received",
+                                "${it.facility} on ${it.time} is waiting for management approval.",
+                                AppDestination.BOOKINGS,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                            emitNotification(
+                                "BOOKING_NEW_FOR_MANAGEMENT",
+                                NotificationCategory.BOOKING,
+                                "New facility booking",
+                                "${currentProfile.unitCode ?: "A resident"} requested ${it.facility} on ${it.time}.",
+                                AppDestination.BOOKINGS,
+                                null,
+                                "MANAGEMENT",
+                                "ROLE"
+                            )
+                        }
+                    },
+                    onBookingAction = { target, status ->
+                        bookingViewModel.updateStatus(target, status) {
+                            emitNotification(
+                                "BOOKING_STATUS",
+                                NotificationCategory.BOOKING,
+                                "Booking $status",
+                                "${target.facility} on ${target.time} is now $status.",
+                                AppDestination.BOOKINGS,
+                                target.residentId.takeIf { it.isNotBlank() },
+                                null,
+                                "USER"
+                            )
+                        }
+                    },
                     onAddFacility = { name, symbol -> bookingViewModel.addFacility(name, symbol) },
                     onDeleteFacility = { bookingViewModel.deleteFacility(it) },
                     onAction = showMessage
@@ -441,24 +572,45 @@ private fun AuthenticatedCondoTrack(
                     role = role,
                     items = lostItems,
                     onBack = goRoot,
-                    onAddItem = { lostItems.add(0, it) },
+                    onAddItem = {
+                        lostItems.add(0, it)
+                        emitNotification(
+                            "LOST_FOUND_POSTED",
+                            NotificationCategory.LOST_FOUND,
+                            "${it.kind} item posted",
+                            "${it.title} · ${it.detail}",
+                            AppDestination.LOST_FOUND,
+                            null,
+                            null,
+                            "ALL"
+                        )
+                    },
                     onItemAction = { target, status ->
                         val index = lostItems.indexOf(target)
                         if (index >= 0) lostItems[index] = target.copy(status = status)
+                        emitNotification(
+                            "LOST_FOUND_STATUS",
+                            NotificationCategory.LOST_FOUND,
+                            "Lost & found updated",
+                            "${target.title} is now $status.",
+                            AppDestination.LOST_FOUND,
+                            null,
+                            null,
+                            "ALL"
+                        )
                     },
                     onAction = showMessage
                 )
 
                 AppDestination.ANNOUNCEMENTS -> AnnouncementsScreen(
                     role = role,
-                    notices = notices,
+                    announcements = notificationState.announcements,
+                    loading = notificationState.loading,
                     onBack = goRoot,
-                    onAddNotice = { notices.add(0, it) },
-                    onMarkRead = {
-                        notices.indices.forEach { index ->
-                            notices[index] = notices[index].copy(read = true)
-                        }
+                    onPost = { title, body, pinned ->
+                        notificationViewModel.postAnnouncement(currentProfile, title, body, pinned)
                     },
+                    onMarkRead = notificationViewModel::markAnnouncementRead,
                     onAction = showMessage
                 )
 
@@ -537,6 +689,26 @@ private fun AuthenticatedCondoTrack(
                                     unitId = unitId,
                                     method = selectedPaymentMethod
                                 ) { payment ->
+                                    emitNotification(
+                                        "PAYMENT_SUCCESS",
+                                        NotificationCategory.PAYMENT,
+                                        "Payment successful",
+                                        "${payment.amount} was received. Receipt ${payment.receiptNumber} is ready.",
+                                        AppDestination.BILLING,
+                                        currentProfile.id,
+                                        null,
+                                        "USER"
+                                    )
+                                    emitNotification(
+                                        "PAYMENT_RECEIVED_FOR_MANAGEMENT",
+                                        NotificationCategory.PAYMENT,
+                                        "Maintenance payment received",
+                                        "${currentProfile.unitCode ?: "A resident"} paid ${payment.amount}.",
+                                        AppDestination.BILLING,
+                                        null,
+                                        "MANAGEMENT",
+                                        "ROLE"
+                                    )
                                     selectedReceiptNumber = payment.receiptNumber
                                     navigate(AppDestination.BILL_RECEIPT)
                                 }
@@ -581,10 +753,32 @@ private fun AuthenticatedCondoTrack(
                     bookingProcessingId = bookingState.processingId,
                     onBack = { navigate(AppDestination.ACCESS) },
                     onVisitorDecision = { visitor, status ->
-                        visitorViewModel.review(visitor, status, role, currentProfile.id)
+                        visitorViewModel.review(visitor, status, role, currentProfile.id) {
+                            emitNotification(
+                                "VISITOR_REVIEWED",
+                                NotificationCategory.VISITOR,
+                                "Visitor pass $status",
+                                "${visitor.name}'s visitor request was $status.",
+                                AppDestination.ACCESS,
+                                visitor.residentId.takeIf { it.isNotBlank() },
+                                null,
+                                "USER"
+                            )
+                        }
                     },
                     onBookingDecision = { booking, status ->
-                        bookingViewModel.updateStatus(booking, status)
+                        bookingViewModel.updateStatus(booking, status) {
+                            emitNotification(
+                                "BOOKING_STATUS",
+                                NotificationCategory.BOOKING,
+                                "Booking $status",
+                                "${booking.facility} on ${booking.time} is now $status.",
+                                AppDestination.BOOKINGS,
+                                booking.residentId.takeIf { it.isNotBlank() },
+                                null,
+                                "USER"
+                            )
+                        }
                     },
                     onReviewMaintenance = { request ->
                         focusedMaintenanceRequestId = request.id
@@ -617,6 +811,16 @@ private fun AuthenticatedCondoTrack(
                             amountText = amount,
                             dueDateText = dueDate
                         ) {
+                            emitNotification(
+                                "BILLS_ISSUED",
+                                NotificationCategory.PAYMENT,
+                                "New maintenance bill",
+                                "A new maintenance bill is available in your account.",
+                                AppDestination.BILLING,
+                                null,
+                                "RESIDENT",
+                                "ROLE"
+                            )
                             navigate(AppDestination.BILLING)
                         }
                     }
@@ -637,6 +841,26 @@ private fun AuthenticatedCondoTrack(
                             ),
                             resolver = context.contentResolver
                         ) {
+                            emitNotification(
+                                "MAINTENANCE_SUBMITTED",
+                                NotificationCategory.MAINTENANCE,
+                                "Request received",
+                                "$title is pending management review.",
+                                AppDestination.MAINTENANCE,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                            emitNotification(
+                                "MAINTENANCE_NEW_FOR_MANAGEMENT",
+                                NotificationCategory.MAINTENANCE,
+                                "New maintenance request",
+                                "${currentProfile.unitCode ?: "A resident"} submitted: $title.",
+                                AppDestination.MAINTENANCE,
+                                null,
+                                "MANAGEMENT",
+                                "ROLE"
+                            )
                             navigate(AppDestination.MAINTENANCE)
                             showRequestSubmitted = true
                         }
@@ -648,6 +872,26 @@ private fun AuthenticatedCondoTrack(
                     onBack = { navigate(AppDestination.ACCESS) },
                     onSubmit = {
                         visitorViewModel.add(currentProfile, it) {
+                            emitNotification(
+                                "VISITOR_SUBMITTED",
+                                NotificationCategory.VISITOR,
+                                "Visitor request submitted",
+                                "${it.name} will be checked by management before arrival.",
+                                AppDestination.ACCESS,
+                                currentProfile.id,
+                                null,
+                                "USER"
+                            )
+                            emitNotification(
+                                "VISITOR_NEW_FOR_MANAGEMENT",
+                                NotificationCategory.VISITOR,
+                                "New visitor request",
+                                "${currentProfile.unitCode ?: "A resident"} requested a visitor pass for ${it.name}.",
+                                AppDestination.ACCESS,
+                                null,
+                                "MANAGEMENT",
+                                "ROLE"
+                            )
                             navigate(AppDestination.ACCESS)
                         }
                     }
@@ -717,9 +961,9 @@ private fun CondoBottomNavigation(
         )
 
         UserRole.MANAGEMENT -> listOf(
+            NavItem(AppDestination.HOME, "Home") to GlyphType.HOME,
             NavItem(AppDestination.MAINTENANCE, "Work") to GlyphType.WORK,
             NavItem(AppDestination.BOOKINGS, "Booking") to GlyphType.CALENDAR,
-            NavItem(AppDestination.ANNOUNCEMENTS, "Notice") to GlyphType.BELL,
             NavItem(AppDestination.BILLING, "Bills") to GlyphType.CARD,
             NavItem(AppDestination.ACCESS, "Profile") to GlyphType.ACCOUNT
         )
