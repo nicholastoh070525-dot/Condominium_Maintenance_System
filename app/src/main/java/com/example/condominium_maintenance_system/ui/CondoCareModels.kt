@@ -33,8 +33,7 @@ enum class AppDestination {
     ADD_VISITOR,
     VISITOR_DETAIL,
     SETTINGS,
-    EDIT_PROFILE,
-    NOTIFICATIONS
+    EDIT_PROFILE
 }
 
 data class NavItem(
@@ -49,7 +48,6 @@ data class VisitorRequest(
     val bay: String,
     val status: String,
     val id: String = "",
-    val residentId: String = "",
     val vehicleColor: String = "Silver",
     val note: String = "",
     val unitCode: String = "",
@@ -128,7 +126,6 @@ data class FacilityBooking(
     val slot: String,
     val status: String,
     val id: String = "",
-    val residentId: String = "",
     val residentName: String = "",
     val startMinute: Int = 0,
     val endMinute: Int = 0
@@ -173,44 +170,12 @@ data class LostFoundItem(
     val kind: String
 )
 
-data class CommunityAnnouncement(
-    val id: String,
-    val authorId: String,
-    val authorName: String,
+data class CommunityNotice(
     val title: String,
     val body: String,
+    val time: String,
     val pinned: Boolean = false,
-    val createdAt: String,
-    val read: Boolean = false,
-    val readCount: Int = 0
-)
-
-enum class NotificationCategory(val label: String, val symbol: String) {
-    LOGIN("Account", "✓"),
-    MAINTENANCE("Maintenance", "✦"),
-    PAYMENT("Payment", "▤"),
-    BOOKING("Booking", "▣"),
-    ANNOUNCEMENT("Announcement", "◖"),
-    LOST_FOUND("Lost & found", "⌕"),
-    VISITOR("Visitor", "◎");
-
-    companion object {
-        fun fromDatabase(value: String): NotificationCategory =
-            entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
-                ?: ANNOUNCEMENT
-    }
-}
-
-data class CondoNotification(
-    val id: String,
-    val recipientId: String,
-    val category: NotificationCategory,
-    val title: String,
-    val body: String,
-    val route: AppDestination,
-    val isRead: Boolean,
-    val createdAt: String,
-    val dedupKey: String? = null
+    val read: Boolean = false
 )
 
 data class MaintenanceFee(
