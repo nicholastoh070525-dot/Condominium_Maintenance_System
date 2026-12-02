@@ -206,3 +206,45 @@ data class NewMaintenanceTaskPayload(
     val status: String = "ASSIGNED",
     val notes: String? = null
 )
+
+@Serializable
+data class LostFoundItemRow(
+    val id: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val kind: String,
+    val title: String,
+    val description: String = "",
+    val contact: String = "",
+    val status: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NewLostFoundItemPayload(
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val kind: String,
+    val title: String,
+    val description: String,
+    val contact: String,
+    val status: String
+)
+
+@Serializable
+data class LostFoundCommentRow(
+    val id: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NewLostFoundCommentPayload(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("author_role") val authorRole: String,
+    val body: String
+)

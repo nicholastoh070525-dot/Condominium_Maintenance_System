@@ -70,6 +70,7 @@ import com.example.condominium_maintenance_system.ui.theme.Canvas
 import com.example.condominium_maintenance_system.ui.viewmodel.AuthViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.BillingViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.BookingViewModel
+import com.example.condominium_maintenance_system.ui.viewmodel.LostFoundViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.MaintenanceViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ManagementBillingViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ProfileViewModel
@@ -131,6 +132,7 @@ private fun AuthenticatedCondoTrack(
     val visitorViewModel: VisitorViewModel = viewModel(key = "visitor:${signedInProfile.id}")
     val billingViewModel: BillingViewModel = viewModel(key = "billing:${signedInProfile.id}")
     val bookingViewModel: BookingViewModel = viewModel(key = "booking:${signedInProfile.id}")
+    val lostFoundViewModel: LostFoundViewModel = viewModel(key = "lost-found:${signedInProfile.id}")
     val maintenanceViewModel: MaintenanceViewModel = viewModel(key = "maintenance:${signedInProfile.id}")
     val managementBillingViewModel: ManagementBillingViewModel =
         viewModel(key = "management-billing:${signedInProfile.id}")
@@ -139,6 +141,7 @@ private fun AuthenticatedCondoTrack(
     val visitorState by visitorViewModel.state.collectAsState()
     val billingState by billingViewModel.state.collectAsState()
     val bookingState by bookingViewModel.state.collectAsState()
+    val lostFoundState by lostFoundViewModel.state.collectAsState()
     val maintenanceState by maintenanceViewModel.state.collectAsState()
     val managementBillingState by managementBillingViewModel.state.collectAsState()
     val currentProfile = profileState.profile
@@ -174,12 +177,6 @@ private fun AuthenticatedCondoTrack(
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
-    val lostItems = remember {
-        mutableStateListOf(
-            LostFoundItem("Set of keys with blue tag", "Found at Level 2 lobby · Today", "Unclaimed", "Found"),
-            LostFoundItem("Black compact umbrella", "Found at Tower B lift lobby · Yesterday", "Unclaimed", "Found")
-        )
-    }
     val notices = remember {
         mutableStateListOf(
             CommunityNotice(
@@ -200,6 +197,7 @@ private fun AuthenticatedCondoTrack(
         profileViewModel.load(signedInProfile.id, role)
         visitorViewModel.load(role, signedInProfile.id)
         bookingViewModel.load()
+        lostFoundViewModel.load()
         maintenanceViewModel.load(role, signedInProfile.id, currentProfile.unitCode)
         if (role == UserRole.RESIDENT && currentProfile.unitId != null) {
             billingViewModel.load(currentProfile.unitId)
@@ -223,6 +221,12 @@ private fun AuthenticatedCondoTrack(
             bookingViewModel.clearFeedback()
         }
     }
+    LaunchedEffect(lostFoundState.message, lostFoundState.error) {
+        (lostFoundState.error ?: lostFoundState.message)?.let {
+            showMessage(it)
+            lostFoundViewModel.clearFeedback()
+        }
+    }
     LaunchedEffect(maintenanceState.message, maintenanceState.error) {
         (maintenanceState.error ?: maintenanceState.message)?.let {
             showMessage(it)
@@ -240,6 +244,9 @@ private fun AuthenticatedCondoTrack(
             destination in setOf(AppDestination.BILLING, AppDestination.APPROVED_OUTCOMES)
         ) {
             managementBillingViewModel.load()
+        }
+        if (destination == AppDestination.LOST_FOUND) {
+            lostFoundViewModel.load()
         }
     }
 
@@ -438,15 +445,17 @@ private fun AuthenticatedCondoTrack(
                 )
 
                 AppDestination.LOST_FOUND -> CommunityScreen(
-                    role = role,
-                    items = lostItems,
+                    currentProfile = currentProfile,
+                    items = lostFoundState.items,
+                    loading = lostFoundState.loading,
                     onBack = goRoot,
-                    onAddItem = { lostItems.add(0, it) },
-                    onItemAction = { target, status ->
-                        val index = lostItems.indexOf(target)
-                        if (index >= 0) lostItems[index] = target.copy(status = status)
+                    onAddPost = { kind, title, description, contact, onPosted ->
+                        lostFoundViewModel.addPost(currentProfile, kind, title, description, contact, onPosted)
                     },
-                    onAction = showMessage
+                    onMarkResolved = { lostFoundViewModel.markResolved(currentProfile, it) },
+                    onDeletePost = { lostFoundViewModel.deletePost(currentProfile, it) },
+                    onAddComment = { item, text -> lostFoundViewModel.addComment(currentProfile, item, text) },
+                    onDeleteComment = { lostFoundViewModel.deleteComment(currentProfile, it) }
                 )
 
                 AppDestination.ANNOUNCEMENTS -> AnnouncementsScreen(

@@ -167,8 +167,36 @@ data class LostFoundItem(
     val title: String,
     val detail: String,
     val status: String,
-    val kind: String
+    val kind: String,
+    val id: String = "",
+    val contact: String = "",
+    val authorId: String = "",
+    val authorRole: UserRole = UserRole.RESIDENT,
+    val createdAt: String = "",
+    val comments: List<LostFoundComment> = emptyList()
 )
+
+data class LostFoundComment(
+    val id: String,
+    val itemId: String,
+    val body: String,
+    val authorId: String,
+    val authorRole: UserRole,
+    val createdAt: String
+)
+
+fun LostFoundItem.isResolved(): Boolean = status == "Claimed" || status == "Returned"
+
+fun LostFoundItem.resolvedStatus(): String = if (kind == "Found") "Returned" else "Claimed"
+
+fun LostFoundItem.canMarkResolved(profile: UserProfile): Boolean =
+    !isResolved() && (authorId == profile.id || (kind == "Found" && profile.role == UserRole.MANAGEMENT))
+
+fun LostFoundItem.canDelete(profile: UserProfile): Boolean =
+    authorId == profile.id || profile.role == UserRole.MANAGEMENT
+
+fun LostFoundComment.canDelete(profile: UserProfile): Boolean =
+    authorId == profile.id || profile.role == UserRole.MANAGEMENT
 
 data class CommunityNotice(
     val title: String,
