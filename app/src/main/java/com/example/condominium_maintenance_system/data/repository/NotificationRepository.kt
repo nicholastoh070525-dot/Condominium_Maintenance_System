@@ -44,14 +44,45 @@ class NotificationRepository {
         }
     }
 
-    suspend fun markAllNotificationsRead(userId: String) {
-        client.from(NOTIFICATIONS_TABLE).update(
-            { set("is_read", true) }
-        ) {
-            filter {
-                eq("recipient_id", userId)
-                eq("is_read", false)
+    suspend fun markAllNotificationsRead(
+        userId: String,
+        categoryNames: Collection<String>
+    ) {
+        categoryNames.forEach { category ->
+            client.from(NOTIFICATIONS_TABLE).update(
+                { set("is_read", true) }
+            ) {
+                filter {
+                    eq("recipient_id", userId)
+                    eq("category", category)
+                    eq("is_read", false)
+                }
             }
+        }
+    }
+
+    suspend fun clearNotifications(
+        userId: String,
+        categoryNames: Collection<String>
+    ) {
+        categoryNames.forEach { category ->
+            client.from(NOTIFICATIONS_TABLE).delete {
+                filter {
+                    eq("recipient_id", userId)
+                    eq("category", category)
+                }
+            }
+        }
+        check(
+            client.from(NOTIFICATIONS_TABLE)
+                .select {
+                    filter { eq("recipient_id", userId) }
+                }
+                .decodeList<CondoNotificationRow>()
+                .filter { it.category in categoryNames }
+                .isEmpty()
+        ) {
+            "Your notifications could not be cleared."
         }
     }
 

@@ -9,7 +9,9 @@ import com.example.condominium_maintenance_system.ui.AppDestination
 import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
 import com.example.condominium_maintenance_system.ui.CondoNotification
 import com.example.condominium_maintenance_system.ui.NotificationCategory
+import com.example.condominium_maintenance_system.ui.NotificationScope
 import com.example.condominium_maintenance_system.ui.UserProfile
+import com.example.condominium_maintenance_system.ui.scope
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -109,11 +111,14 @@ class NotificationViewModel(
         }
     }
 
-    fun markAllRead() {
+    fun markAllRead(scope: NotificationScope) {
         val profile = currentProfile ?: return
+        val categories = NotificationCategory.entries
+            .filter { it.scope == scope }
+            .map { it.name }
         viewModelScope.launch {
             runCatching {
-                repository.markAllNotificationsRead(profile.id)
+                repository.markAllNotificationsRead(profile.id, categories)
                 repository.loadNotifications(profile.id)
             }.onSuccess { refreshed ->
                 _state.update { it.copy(notifications = refreshed) }
@@ -122,6 +127,38 @@ class NotificationViewModel(
                     it.copy(error = error.userMessage("Unable to mark notifications as read."))
                 }
             }
+        }
+    }
+
+    fun clearAll(scope: NotificationScope) {
+        val profile = currentProfile ?: return
+        val categories = NotificationCategory.entries
+            .filter { it.scope == scope }
+            .map { it.name }
+        if (_state.value.notifications.none { it.category.name in categories }) return
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching {
+                repository.clearNotifications(profile.id, categories)
+                repository.loadNotifications(profile.id)
+            }
+                .onSuccess { refreshed ->
+                    _state.update {
+                        it.copy(
+                            notifications = refreshed,
+                            loading = false,
+                            message = "${scope.label} notifications cleared."
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            error = error.userMessage("Unable to clear notifications.")
+                        )
+                    }
+                }
         }
     }
 

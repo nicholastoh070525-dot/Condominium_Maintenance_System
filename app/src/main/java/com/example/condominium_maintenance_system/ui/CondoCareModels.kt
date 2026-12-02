@@ -243,6 +243,23 @@ enum class NotificationCategory(val label: String, val symbol: String) {
     }
 }
 
+enum class NotificationScope(val label: String) {
+    PERSONAL("Personal"),
+    BROADCAST("Community")
+}
+
+val NotificationCategory.scope: NotificationScope
+    get() = when (this) {
+        NotificationCategory.ANNOUNCEMENT,
+        NotificationCategory.LOST_FOUND -> NotificationScope.BROADCAST
+
+        NotificationCategory.LOGIN,
+        NotificationCategory.MAINTENANCE,
+        NotificationCategory.PAYMENT,
+        NotificationCategory.BOOKING,
+        NotificationCategory.VISITOR -> NotificationScope.PERSONAL
+    }
+
 data class CondoNotification(
     val id: String,
     val recipientId: String,

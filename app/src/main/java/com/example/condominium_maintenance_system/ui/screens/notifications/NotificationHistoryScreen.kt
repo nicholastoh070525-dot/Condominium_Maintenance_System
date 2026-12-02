@@ -18,10 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -31,10 +40,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.ui.CondoNotification
 import com.example.condominium_maintenance_system.ui.NotificationCategory
+import com.example.condominium_maintenance_system.ui.NotificationScope
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.scope
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.theme.BluePrimary
@@ -56,15 +67,21 @@ fun NotificationHistoryScreen(
     notifications: List<CondoNotification>,
     loading: Boolean,
     onBack: () -> Unit,
-    onMarkAllRead: () -> Unit,
+    onMarkAllRead: (NotificationScope) -> Unit,
+    onClearAll: (NotificationScope) -> Unit,
     onOpen: (CondoNotification) -> Unit
 ) {
+    var showClearConfirmation by remember { mutableStateOf(false) }
+    var selectedScope by rememberSaveable { mutableStateOf(NotificationScope.PERSONAL) }
+    val visibleNotifications = notifications.filter {
+        it.category.scope == selectedScope
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = "Notifications",
             onBack = onBack,
             trailing = GlyphType.CHECK,
-            onTrailing = onMarkAllRead
+            onTrailing = { onMarkAllRead(selectedScope) }
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -72,19 +89,50 @@ fun NotificationHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                NotificationIntro(unread = notifications.count { !it.isRead })
+                NotificationIntro(
+                    scope = selectedScope,
+                    unread = visibleNotifications.count { !it.isRead },
+                    hasNotifications = visibleNotifications.isNotEmpty(),
+                    onMarkAllRead = { onMarkAllRead(selectedScope) },
+                    onClearAll = { showClearConfirmation = true }
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    NotificationScope.entries.forEach { scope ->
+                        val scopeCount = notifications.count { it.category.scope == scope }
+                        FilterChip(
+                            selected = selectedScope == scope,
+                            onClick = { selectedScope = scope },
+                            label = {
+                                Text("${scope.label} ($scopeCount)")
+                            }
+                        )
+                    }
+                }
             }
             if (loading) {
                 item { LoadingCard("Loading your activity…") }
-            } else if (notifications.isEmpty()) {
+            } else if (visibleNotifications.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "You’re all caught up",
-                        body = "Maintenance, visitor, payment, booking and announcement updates will appear here."
+                        title = if (selectedScope == NotificationScope.PERSONAL) {
+                            "No personal updates"
+                        } else {
+                            "No community broadcasts"
+                        },
+                        body = if (selectedScope == NotificationScope.PERSONAL) {
+                            "Login, maintenance, visitor, booking and payment updates appear here."
+                        } else {
+                            "Announcements and Lost & Found updates appear here."
+                        }
                     )
                 }
             } else {
-                items(notifications, key = { it.id }) { notification ->
+                items(visibleNotifications, key = { it.id }) { notification ->
                     NotificationRow(
                         notification = notification,
                         onClick = { onOpen(notification) }
@@ -93,41 +141,106 @@ fun NotificationHistoryScreen(
             }
         }
     }
+
+    if (showClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmation = false },
+            title = { Text("Clear ${selectedScope.label.lowercase()} notifications?") },
+            text = {
+                Text(
+                    if (selectedScope == NotificationScope.PERSONAL) {
+                        "This clears only your personal updates. Community broadcasts and other module records will remain."
+                    } else {
+                        "This clears only announcements and Lost & Found broadcasts. Personal updates will remain."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirmation = false
+                        onClearAll(selectedScope)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Clear all")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirmation = false }) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
 }
 
 @Composable
-private fun NotificationIntro(unread: Int) {
+private fun NotificationIntro(
+    scope: NotificationScope,
+    unread: Int,
+    hasNotifications: Boolean,
+    onMarkAllRead: () -> Unit,
+    onClearAll: () -> Unit
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        Brush.linearGradient(listOf(BlueDeep, BluePrimary)),
-                        RoundedCornerShape(16.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("◎", color = Color.White, style = MaterialTheme.typography.titleLarge)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            Brush.linearGradient(listOf(BlueDeep, BluePrimary)),
+                            RoundedCornerShape(16.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("◎", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (unread == 0) "All caught up" else "$unread new ${scope.label.lowercase()} update${if (unread == 1) "" else "s"}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        if (scope == NotificationScope.PERSONAL) {
+                            "Only updates relevant to your account."
+                        } else {
+                            "Announcements and Lost & Found notices from the community."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    if (unread == 0) "All caught up" else "$unread new update${if (unread == 1) "" else "s"}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    "Tap an update to open the related module.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onMarkAllRead,
+                    enabled = hasNotifications && unread > 0
+                ) {
+                    Text("Mark all read")
+                }
+                TextButton(
+                    onClick = onClearAll,
+                    enabled = hasNotifications,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Clear all")
+                }
             }
         }
     }

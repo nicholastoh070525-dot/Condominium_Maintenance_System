@@ -388,6 +388,7 @@ private fun AuthenticatedCondoTrack(
                     loading = notificationState.loading,
                     onBack = goRoot,
                     onMarkAllRead = notificationViewModel::markAllRead,
+                    onClearAll = notificationViewModel::clearAll,
                     onOpen = { notification ->
                         notificationViewModel.markRead(notification)
                         navigate(notification.route)

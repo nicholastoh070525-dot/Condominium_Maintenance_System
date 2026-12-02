@@ -100,6 +100,13 @@ to authenticated
 using (recipient_id = auth.uid())
 with check (recipient_id = auth.uid());
 
+drop policy if exists "Users delete their own notifications" on public.condotrack_notifications;
+create policy "Users delete their own notifications"
+on public.condotrack_notifications
+for delete
+to authenticated
+using (recipient_id = auth.uid());
+
 drop policy if exists "Users read their own device tokens" on public.condotrack_device_tokens;
 create policy "Users read their own device tokens"
 on public.condotrack_device_tokens
@@ -177,6 +184,7 @@ with check (user_id = auth.uid());
 
 grant select, insert on public.condotrack_notifications to authenticated;
 grant update (is_read) on public.condotrack_notifications to authenticated;
+grant delete on public.condotrack_notifications to authenticated;
 grant select, insert, update, delete on public.condotrack_device_tokens to authenticated;
 grant select, insert, update, delete on public.condotrack_announcements to authenticated;
 grant select, insert on public.condotrack_announcement_reads to authenticated;
