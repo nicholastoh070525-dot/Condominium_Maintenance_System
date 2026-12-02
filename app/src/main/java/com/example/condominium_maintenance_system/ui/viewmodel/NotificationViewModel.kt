@@ -41,6 +41,7 @@ class NotificationViewModel(
     val state: StateFlow<NotificationUiState> = _state.asStateFlow()
 
     private var currentProfile: UserProfile? = null
+    private var welcomedDeviceToken: String? = null
 
     fun load(profile: UserProfile) {
         currentProfile = profile
@@ -73,7 +74,12 @@ class NotificationViewModel(
         currentProfile?.let(::load)
     }
 
-    fun sendWelcomeOnce(profile: UserProfile) {
+    fun sendWelcomeOnce(
+        profile: UserProfile,
+        targetDeviceToken: String
+    ) {
+        if (welcomedDeviceToken == targetDeviceToken) return
+        welcomedDeviceToken = targetDeviceToken
         val roleLine = if (profile.role.name == "MANAGEMENT") {
             "Management tools are ready."
         } else {
@@ -88,7 +94,8 @@ class NotificationViewModel(
                     body = "$roleLine Tap the bell anytime to see updates.",
                     route = AppDestination.HOME.name,
                     audience = "CURRENT_USER",
-                    dedupKey = "welcome:${profile.id}:${UUID.randomUUID()}"
+                    dedupKey = "welcome:${profile.id}:${targetDeviceToken}:${UUID.randomUUID()}",
+                    metadata = mapOf("_target_device_token" to targetDeviceToken)
                 )
             )
             refresh()

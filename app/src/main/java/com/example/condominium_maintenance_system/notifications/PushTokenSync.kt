@@ -10,11 +10,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object PushTokenSync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun sync(context: Context) {
+    fun sync(
+        context: Context,
+        onToken: (String) -> Unit = {}
+    ) {
         if (!SupabaseProvider.isConfigured) return
         if (FirebaseApp.getApps(context).isEmpty()) return
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -23,6 +27,9 @@ object PushTokenSync {
                 runCatching {
                     SupabaseProvider.client.auth.awaitInitialization()
                     NotificationRepository().saveDeviceToken(token)
+                    withContext(Dispatchers.Main) {
+                        onToken(token)
+                    }
                 }
             }
         }

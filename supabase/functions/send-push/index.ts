@@ -96,7 +96,7 @@ Deno.serve(async (request) => {
 
     const { data: notifications, error: notificationError } = await admin
       .from("condotrack_notifications")
-      .select("id, recipient_id, title, body, category, route")
+      .select("id, recipient_id, title, body, category, route, metadata")
       .in("dedup_key", rows.map((row) => row.dedup_key));
     if (notificationError) throw notificationError;
 
@@ -156,6 +156,7 @@ async function sendToDevices(
     body: string;
     category: string;
     route: string;
+    metadata?: Record<string, string>;
   }>,
 ) {
   if (notifications.length === 0) return { delivered: 0, failed: 0 };
@@ -186,7 +187,12 @@ async function sendToDevices(
   const staleTokens: string[] = [];
 
   for (const notification of notifications) {
-    for (const token of tokensByUser.get(notification.recipient_id) ?? []) {
+    const userTokens = tokensByUser.get(notification.recipient_id) ?? [];
+    const targetDeviceToken = notification.metadata?._target_device_token;
+    const deliveryTokens = targetDeviceToken
+      ? userTokens.filter((token) => token === targetDeviceToken)
+      : userTokens;
+    for (const token of deliveryTokens) {
       const response = await fetch(
         `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`,
         {

@@ -187,6 +187,7 @@ private fun AuthenticatedCondoTrack(
         mutableStateOf<String?>(null)
     }
     var homeDrawerOpen by rememberSaveable(signedInProfile.id) { mutableStateOf(false) }
+    var deviceToken by remember(signedInProfile.id) { mutableStateOf<String?>(null) }
     var showRequestSubmitted by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -227,12 +228,19 @@ private fun AuthenticatedCondoTrack(
         lostFoundViewModel.load()
         maintenanceViewModel.load(role, signedInProfile.id, currentProfile.unitCode)
         notificationViewModel.load(currentProfile)
-        notificationViewModel.sendWelcomeOnce(currentProfile)
-        if (notificationsEnabled) PushTokenSync.sync(context)
+        if (notificationsEnabled) {
+            PushTokenSync.sync(context) { deviceToken = it }
+        }
         if (role == UserRole.RESIDENT && currentProfile.unitId != null) {
             billingViewModel.load(currentProfile.unitId)
         } else if (role == UserRole.MANAGEMENT) {
             managementBillingViewModel.load()
+        }
+    }
+    LaunchedEffect(signedInProfile.id, deviceToken, notificationsEnabled) {
+        val token = deviceToken
+        if (notificationsEnabled && !token.isNullOrBlank()) {
+            notificationViewModel.sendWelcomeOnce(currentProfile, token)
         }
     }
 
