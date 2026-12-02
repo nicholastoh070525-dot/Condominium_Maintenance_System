@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -112,6 +114,9 @@ fun CondoTrackApp(
             AuthenticatedCondoTrack(
                 signedInProfile = profile,
                 onSignedOut = authViewModel::signOut,
+                authError = authState.error,
+                onClearAuthError = authViewModel::clearFeedback,
+                onProfileCached = authViewModel::cacheProfile,
                 notificationsEnabled = notificationsEnabled,
                 darkMode = darkMode,
                 onNotificationsChanged = onNotificationsChanged,
@@ -125,6 +130,9 @@ fun CondoTrackApp(
 private fun AuthenticatedCondoTrack(
     signedInProfile: UserProfile,
     onSignedOut: () -> Unit,
+    authError: String?,
+    onClearAuthError: () -> Unit,
+    onProfileCached: (UserProfile) -> Unit,
     notificationsEnabled: Boolean,
     darkMode: Boolean,
     onNotificationsChanged: (Boolean) -> Unit,
@@ -155,6 +163,10 @@ private fun AuthenticatedCondoTrack(
         ?.takeIf { it.id == signedInProfile.id }
         ?: signedInProfile
     val role = signedInProfile.role
+
+    LaunchedEffect(currentProfile) {
+        onProfileCached(currentProfile)
+    }
 
     var destination by rememberSaveable(signedInProfile.id) {
         mutableStateOf(AppDestination.HOME)
@@ -303,6 +315,14 @@ private fun AuthenticatedCondoTrack(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            authError?.let { message ->
+                SessionErrorBanner(
+                    message = message,
+                    onDismiss = onClearAuthError
+                )
+            }
+        },
         bottomBar = {
             if (!homeDrawerOpen && destination !in setOf(
                     AppDestination.NEW_REQUEST,
@@ -939,6 +959,40 @@ private fun AuthenticatedCondoTrack(
         RequestSubmittedDialog(
             onDismiss = { showRequestSubmitted = false }
         )
+    }
+}
+
+@Composable
+private fun SessionErrorBanner(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding(),
+        color = MaterialTheme.colorScheme.errorContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = message,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+            IconButton(onClick = onDismiss) {
+                Glyph(
+                    type = GlyphType.CLOSE,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        }
     }
 }
 

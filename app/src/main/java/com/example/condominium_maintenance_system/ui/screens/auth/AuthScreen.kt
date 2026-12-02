@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -40,16 +41,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.EmailRules
+import com.example.condominium_maintenance_system.data.model.PasswordRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.ui.RegistrationDraft
 import com.example.condominium_maintenance_system.ui.UserRole
 import com.example.condominium_maintenance_system.ui.components.CondoCard
+import com.example.condominium_maintenance_system.ui.components.Glyph
+import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.screens.common.BrandLockup
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
@@ -321,6 +327,12 @@ private fun RegistrationPage(
         AuthField("Password", password, { password = it }, isPassword = true)
         Spacer(Modifier.height(9.dp))
         AuthField("Confirm password", confirmPassword, { confirmPassword = it }, isPassword = true)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Use 8–16 characters with at least one letter and one number.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         validation?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -332,7 +344,8 @@ private fun RegistrationPage(
                 EmailRules.validationMessage(email) != null -> EmailRules.validationMessage(email)
                 phone.isBlank() -> "Enter your phone number."
                 PhoneRules.validationMessage(phone) != null -> PhoneRules.validationMessage(phone)
-                password.length < 8 -> "Password must contain at least 8 characters."
+                PasswordRules.validationMessage(password) != null ->
+                    PasswordRules.validationMessage(password)
                 password != confirmPassword -> "Passwords do not match."
                 else -> null
             }
@@ -484,7 +497,7 @@ private fun NewPasswordPage(
             Text("Set new password", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(5.dp))
             Text(
-                "Use at least eight characters.",
+                "Use 8–16 characters with at least one letter and one number.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -499,7 +512,8 @@ private fun NewPasswordPage(
             Spacer(Modifier.height(16.dp))
             AuthPrimaryButton("Reset password", busy) {
                 error = when {
-                    password.length < 8 -> "Password must contain at least 8 characters."
+                    PasswordRules.validationMessage(password) != null ->
+                        PasswordRules.validationMessage(password)
                     password != confirmation -> "Passwords do not match."
                     else -> null
                 }
@@ -539,6 +553,15 @@ private fun AuthField(
     prefix: String? = null,
     isPassword: Boolean = false
 ) {
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(passwordVisible) {
+        if (passwordVisible) {
+            delay(5_000)
+            passwordVisible = false
+        }
+    }
+
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -546,7 +569,34 @@ private fun AuthField(
         prefix = prefix?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (isPassword && !passwordVisible) {
+            PasswordVisualTransformation()
+        } else {
+            androidx.compose.ui.text.input.VisualTransformation.None
+        },
+        trailingIcon = if (isPassword) {
+            {
+                IconButton(
+                    onClick = { passwordVisible = !passwordVisible },
+                    modifier = Modifier.semantics {
+                        contentDescription = if (passwordVisible) {
+                            "Hide password"
+                        } else {
+                            "Show password"
+                        }
+                    }
+                ) {
+                    Glyph(
+                        type = if (passwordVisible) GlyphType.EYE_OFF else GlyphType.EYE,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+            }
+        } else {
+            null
+        },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(15.dp)
     )

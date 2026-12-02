@@ -1,7 +1,9 @@
 package com.example.condominium_maintenance_system.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.condominium_maintenance_system.data.local.AuthSessionStore
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
@@ -13,6 +15,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
+
+private const val NO_NETWORK_MESSAGE =
+    SessionRestoreRules.NO_NETWORK_MESSAGE
+
+private val noNetworkMessageMarkers = listOf(
+    "unable to resolve host",
+    "no address associated with hostname",
+    "network is unreachable",
+    "no route to host",
+    "no network connection"
+)
 
 data class AuthUiState(
     val loading: Boolean = true,
@@ -26,10 +42,10 @@ data class AuthUiState(
     val message: String? = null
 )
 
-class AuthViewModel(
-    private val authRepository: AuthRepository = AuthRepository(),
-    private val profileRepository: ProfileRepository = ProfileRepository()
-) : ViewModel() {
+class AuthViewModel(application: Application) : AndroidViewModel(application) {
+    private val authRepository = AuthRepository()
+    private val profileRepository = ProfileRepository()
+    private val sessionStore = AuthSessionStore(application)
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
@@ -47,6 +63,7 @@ class AuthViewModel(
             val userId = authRepository.currentUserId() ?: error("Account could not be loaded.")
             val profile = profileRepository.getProfile(userId)
                 ?: error("Your CondoTrack profile is missing.")
+            sessionStore.save(profile)
             _state.update {
                 it.copy(profile = profile, loading = false, busy = false, message = "Welcome back.")
             }
@@ -80,6 +97,7 @@ class AuthViewModel(
             authRepository.verifyRegistrationOtp(draft.email, code).getOrThrow()
             val userId = authRepository.currentUserId() ?: error("Verified account could not be loaded.")
             val profile = profileRepository.createProfile(userId, draft)
+            sessionStore.save(profile)
             _state.update {
                 it.copy(
                     profile = profile,
@@ -166,6 +184,7 @@ class AuthViewModel(
             val userId = authRepository.currentUserId() ?: error("Account could not be loaded.")
             val profile = profileRepository.getProfile(userId)
                 ?: error("Your CondoTrack profile is missing.")
+            sessionStore.save(profile)
             _state.update {
                 it.copy(
                     profile = profile,
@@ -212,6 +231,7 @@ class AuthViewModel(
             } else {
                 profile
             }
+            sessionStore.save(synced)
             _state.update { it.copy(profile = synced) }
         }
     }
@@ -219,8 +239,15 @@ class AuthViewModel(
     fun signOut() {
         execute("Signing out…") {
             authRepository.signOut().getOrThrow()
+            sessionStore.clear()
             _state.value = AuthUiState(loading = false, message = "Signed out.")
         }
+    }
+
+    fun cacheProfile(profile: UserProfile) {
+        if (_state.value.profile?.id != profile.id) return
+        sessionStore.save(profile)
+        _state.update { it.copy(profile = profile) }
     }
 
     private fun restoreSession() {
@@ -231,40 +258,70 @@ class AuthViewModel(
             )
             return
         }
+        sessionStore.load()?.let { cached ->
+            _state.value = AuthUiState(loading = false, profile = cached)
+        }
         viewModelScope.launch {
-            val result = withTimeoutOrNull(30_000) {
-                authRepository.restoreSession().mapCatching { userId ->
-                    userId?.let { id ->
-                        val stored = profileRepository.getProfile(id)
-                        val authEmail = authRepository.currentEmail()
-                        if (stored?.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT &&
-                            authEmail != null && stored.email != authEmail
-                        ) {
-                            profileRepository.syncManagementEmail(id, authEmail) ?: stored
-                        } else {
-                            stored
-                        }
-                    }
-                }
-            }
+            val result = withTimeoutOrNull(15_000) { restoreSessionProfile() }
             if (result == null) {
+                val cached = sessionStore.load()
                 _state.value = AuthUiState(
                     loading = false,
-                    error = "Supabase did not respond. Check your internet connection and project URL."
+                    profile = cached,
+                    error = NO_NETWORK_MESSAGE
                 )
             } else {
-                result
-                    .onSuccess { profile ->
-                        _state.value = AuthUiState(loading = false, profile = profile)
-                    }
-                    .onFailure {
-                        _state.value = AuthUiState(
-                            loading = false,
-                            error = it.userMessage("Unable to restore your session.")
-                        )
-                    }
+                if (result.profile == null && result.error == null) {
+                    sessionStore.clear()
+                }
+                _state.value = AuthUiState(
+                    loading = false,
+                    profile = result.profile,
+                    error = result.error
+                )
             }
         }
+    }
+
+    private suspend fun restoreSessionProfile(): SessionRestoreResult {
+        val cached = sessionStore.load()
+        val userId = runCatching {
+            authRepository.restoreSession().getOrThrow()
+        }.getOrElse { error ->
+            return SessionRestoreRules.recover(
+                userId = cached?.id,
+                remoteProfile = null,
+                cachedProfile = cached,
+                networkFailed = true
+            ).copy(error = error.userMessage("Unable to restore your session."))
+        }
+
+        if (userId == null) return SessionRestoreResult(profile = null, error = null)
+
+        val remoteResult = runCatching { profileRepository.getProfile(userId) }
+        if (remoteResult.isFailure) {
+            return SessionRestoreRules.recover(
+                userId = userId,
+                remoteProfile = null,
+                cachedProfile = cached,
+                networkFailed = true
+            )
+        }
+
+        val stored = remoteResult.getOrNull()
+            ?: return SessionRestoreResult(profile = null, error = null)
+        val authEmail = authRepository.currentEmail()
+        val synced = if (stored.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT &&
+            authEmail != null && stored.email != authEmail
+        ) {
+            runCatching { profileRepository.syncManagementEmail(userId, authEmail) }
+                .getOrNull()
+                ?: stored
+        } else {
+            stored
+        }
+        sessionStore.save(synced)
+        return SessionRestoreResult(profile = synced, error = null)
     }
 
     private fun execute(status: String, operation: suspend () -> Unit) {
@@ -285,8 +342,12 @@ class AuthViewModel(
 }
 
 internal fun Throwable.userMessage(fallback: String): String {
+    if (hasNoNetworkCause()) return NO_NETWORK_MESSAGE
+
     val raw = message?.takeIf { it.isNotBlank() } ?: return fallback
     val normalized = raw.lowercase()
+    if (noNetworkMessageMarkers.any(normalized::contains)) return NO_NETWORK_MESSAGE
+
     val retrySeconds = Regex("""after\s+(\d+)\s+seconds?""", RegexOption.IGNORE_CASE)
         .find(raw)
         ?.groupValues
@@ -319,4 +380,19 @@ internal fun Throwable.userMessage(fallback: String): String {
 
         else -> raw.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { fallback }
     }
+}
+
+private fun Throwable.hasNoNetworkCause(): Boolean {
+    var current: Throwable? = this
+    val visited = mutableSetOf<Throwable>()
+    while (current != null && visited.add(current)) {
+        if (current is UnknownHostException ||
+            current is ConnectException ||
+            current is NoRouteToHostException
+        ) {
+            return true
+        }
+        current = current.cause
+    }
+    return false
 }

@@ -70,7 +70,9 @@ enum class GlyphType {
     UPLOAD,
     CAMERA,
     SETTINGS,
-    MENU
+    MENU,
+    EYE,
+    EYE_OFF
 }
 
 @Composable
@@ -322,6 +324,53 @@ fun Glyph(
                 listOf(0.25f, 0.5f, 0.75f).forEach { y ->
                     line(0.22f, y, 0.78f, y)
                 }
+            }
+
+            GlyphType.EYE -> {
+                path {
+                    moveTo(w * 0.08f, h * 0.5f)
+                    cubicTo(
+                        w * 0.24f, h * 0.24f,
+                        w * 0.76f, h * 0.24f,
+                        w * 0.92f, h * 0.5f
+                    )
+                    cubicTo(
+                        w * 0.76f, h * 0.76f,
+                        w * 0.24f, h * 0.76f,
+                        w * 0.08f, h * 0.5f
+                    )
+                    close()
+                }
+                drawCircle(
+                    tint,
+                    radius = w * 0.15f,
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    style = stroke
+                )
+            }
+
+            GlyphType.EYE_OFF -> {
+                path {
+                    moveTo(w * 0.08f, h * 0.5f)
+                    cubicTo(
+                        w * 0.24f, h * 0.24f,
+                        w * 0.76f, h * 0.24f,
+                        w * 0.92f, h * 0.5f
+                    )
+                    cubicTo(
+                        w * 0.76f, h * 0.76f,
+                        w * 0.24f, h * 0.76f,
+                        w * 0.08f, h * 0.5f
+                    )
+                    close()
+                }
+                drawCircle(
+                    tint,
+                    radius = w * 0.15f,
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    style = stroke
+                )
+                line(0.14f, 0.86f, 0.86f, 0.14f)
             }
         }
     }
