@@ -49,6 +49,7 @@ import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
+import com.example.condominium_maintenance_system.ui.navigation.NavigationDestinationRules
 import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
 import com.example.condominium_maintenance_system.ui.screens.account.AddVisitorScreen
@@ -335,20 +336,12 @@ private fun AuthenticatedCondoTrack(
     }
 
     fun navigate(next: AppDestination) {
-        val target = if (role == UserRole.MANAGEMENT && next == AppDestination.HOME) {
-            AppDestination.MAINTENANCE
-        } else {
-            next
-        }
+        val target = NavigationDestinationRules.resolve(role, next)
         navigation = navigation.navigateTo(target)
     }
 
     fun navigateTab(next: AppDestination) {
-        val target = if (role == UserRole.MANAGEMENT && next == AppDestination.HOME) {
-            AppDestination.MAINTENANCE
-        } else {
-            next
-        }
+        val target = NavigationDestinationRules.resolve(role, next)
         navigation = navigation.selectTab(target)
         homeDrawerOpen = false
     }

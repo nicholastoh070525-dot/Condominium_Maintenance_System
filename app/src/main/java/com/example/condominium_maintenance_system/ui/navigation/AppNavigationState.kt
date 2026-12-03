@@ -1,10 +1,18 @@
 package com.example.condominium_maintenance_system.ui.navigation
 
 import com.example.condominium_maintenance_system.ui.AppDestination
+import com.example.condominium_maintenance_system.ui.UserRole
 
 enum class VisitorParkingTab(val label: String) {
     ACTIVE("Active"),
     HISTORY("History")
+}
+
+object NavigationDestinationRules {
+    fun resolve(role: UserRole, requested: AppDestination): AppDestination = when (role) {
+        UserRole.RESIDENT,
+        UserRole.MANAGEMENT -> requested
+    }
 }
 
 data class AppNavigationState(
