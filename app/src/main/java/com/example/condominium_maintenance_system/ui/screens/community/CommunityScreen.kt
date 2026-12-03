@@ -75,6 +75,14 @@ fun CommunityScreen(
         it.fitsFilter(filter, currentProfile.id) && it.fitsSearch(search)
     }
 
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(expandedId) {
+        val id = expandedId ?: return@LaunchedEffect
+        val index = visibleItems.indexOfFirst { it.id == id }
+        if (index >= 0) listState.animateScrollToItem(4 + index)
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = "Lost & found",
@@ -90,7 +98,8 @@ fun CommunityScreen(
             )
         }
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            modifier = Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
