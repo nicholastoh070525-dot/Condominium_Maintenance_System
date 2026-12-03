@@ -20,9 +20,8 @@ import com.example.condominium_maintenance_system.ui.screens.common.*
 import com.example.condominium_maintenance_system.ui.theme.*
 import java.util.Calendar
 
-private const val DAYS_IN_MONTH = 30
-private const val FIRST_DAY_OFFSET = 6 // 1 Nov 2026 is a Sunday, the grid starts on Monday
-private const val CALENDAR_YEAR = 2026
+// How many months ahead a resident can look and book
+private const val MAX_MONTHS_AHEAD = 12
 
 // Facility opening hours and booking rules
 private const val OPEN_MINUTE = 8 * 60            // 8:00 AM
@@ -35,19 +34,6 @@ private val CELL_WIDTH = 30.dp                    // width of one 30-minute cell
 private val ROW_HEIGHT = 48.dp
 private val HEADER_HEIGHT = 36.dp
 private val NAME_COLUMN_WIDTH = 108.dp
-
-// The calendar shows November 2026, so this returns today's day of that month.
-// Before November 2026 -> 1 (no past dates), after November 2026 -> beyond the last day (all dates are past).
-private fun todayInCalendar(): Int {
-    val now = Calendar.getInstance()
-    val year = now.get(Calendar.YEAR)
-    val month = now.get(Calendar.MONTH)
-    return when {
-        year < CALENDAR_YEAR || (year == CALENDAR_YEAR && month < Calendar.NOVEMBER) -> 1
-        year == CALENDAR_YEAR && month == Calendar.NOVEMBER -> now.get(Calendar.DAY_OF_MONTH)
-        else -> DAYS_IN_MONTH + 1
-    }
-}
 
 private val facilityPalettes = listOf(
     BluePale to BluePrimary,
@@ -116,18 +102,38 @@ fun BookingScreen(
     onDeleteFacility: (Facility) -> Unit,
     onAction: (String) -> Unit
 ) {
-    val today = todayInCalendar()
-    var selectedDay by remember { mutableIntStateOf(today.coerceIn(1, DAYS_IN_MONTH)) }
+    val today = todayDate()
+    var selectedDate by remember { mutableIntStateOf(today) }
+    var viewYear by remember { mutableIntStateOf(dateYear(today)) }
+    var viewMonth by remember { mutableIntStateOf(dateMonth(today)) }
     var showBookingDialog by remember { mutableStateOf(false) }
     var bookingToCancel by remember { mutableStateOf<FacilityBooking?>(null) }
     var dialogFacility by remember { mutableStateOf("") }
     var showAddFacility by remember { mutableStateOf(false) }
     var facilityToDelete by remember { mutableStateOf<Facility?>(null) }
     var showTimetable by remember { mutableStateOf(false) }
-    val myBookings = bookings.filter { it.unit == residentUnit }.sortedBy { it.date }
+    val myBookings = bookings
+        .filter { it.unit == residentUnit }
+        .sortedWith(compareBy({ it.date }, { it.startMinute }))
+    val todayMonthIndex = dateYear(today) * 12 + dateMonth(today)
+    val viewMonthIndex = viewYear * 12 + viewMonth
+    val lastMonth = addMonths(dateYear(today), dateMonth(today), MAX_MONTHS_AHEAD)
+    val maxDate = makeDate(lastMonth.first, lastMonth.second, daysInMonth(lastMonth.first, lastMonth.second))
+
+    // Jump to one date and show its month in the calendar
+    fun selectDate(date: Int) {
+        selectedDate = date
+        viewYear = dateYear(date)
+        viewMonth = dateMonth(date)
+    }
+
+    // Show another month; the selected date moves to today (this month) or the 1st (other months)
+    fun showMonth(year: Int, month: Int) {
+        selectDate(if (year == dateYear(today) && month == dateMonth(today)) today else makeDate(year, month, 1))
+    }
 
     fun openBooking(facilityName: String) {
-        if (selectedDay < today) {
+        if (selectedDate < today) {
             onAction("That date has already passed. Please choose another date.")
         } else {
             dialogFacility = facilityName
@@ -140,7 +146,7 @@ fun BookingScreen(
             title = "Facility booking",
             onBack = onBack,
             trailing = GlyphType.CALENDAR,
-            onTrailing = { selectedDay = today.coerceIn(1, DAYS_IN_MONTH) }
+            onTrailing = { selectDate(today) }
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -168,10 +174,22 @@ fun BookingScreen(
                 SectionTitle("Choose a date")
                 Spacer(Modifier.height(10.dp))
                 MonthCalendar(
-                    selectedDay = selectedDay,
+                    year = viewYear,
+                    month = viewMonth,
+                    selectedDate = selectedDate,
                     today = today,
-                    bookedCount = { day -> bookings.count { it.date == day && it.occupiesSlot() } },
-                    onSelect = { selectedDay = it }
+                    canGoPrevious = viewMonthIndex > todayMonthIndex,
+                    canGoNext = viewMonthIndex < todayMonthIndex + MAX_MONTHS_AHEAD,
+                    onPreviousMonth = {
+                        val previous = addMonths(viewYear, viewMonth, -1)
+                        showMonth(previous.first, previous.second)
+                    },
+                    onNextMonth = {
+                        val next = addMonths(viewYear, viewMonth, 1)
+                        showMonth(next.first, next.second)
+                    },
+                    bookedCount = { date -> bookings.count { it.date == date && it.occupiesSlot() } },
+                    onSelect = { selectedDate = it }
                 )
             }
             item {
@@ -179,10 +197,10 @@ fun BookingScreen(
             }
             if (role == UserRole.RESIDENT) {
                 item {
-                    SectionTitle("Facilities on ${dayLabel(selectedDay)}")
+                    SectionTitle("Facilities on ${dayLabel(selectedDate)}")
                 }
                 items(facilities) { info ->
-                    val freeMinutes = freeMinutesFor(bookings, info.name, selectedDay)
+                    val freeMinutes = freeMinutesFor(bookings, info.name, selectedDate)
                     FacilityRow(info, freeMinutes) { openBooking(info.name) }
                 }
                 if (facilities.isEmpty()) {
@@ -289,12 +307,12 @@ fun BookingScreen(
 
     if (showBookingDialog) {
         BookingDialog(
-            date = selectedDay,
+            date = selectedDate,
             bookings = bookings,
             initialFacility = dialogFacility,
             facilities = facilities,
             residentUnit = residentUnit,
-            minStart = if (selectedDay == today) roundUpToStep(nowMinutes()) else 0,
+            minStart = if (selectedDate == today) roundUpToStep(nowMinutes()) else 0,
             onDismiss = { showBookingDialog = false },
             onSubmit = {
                 onAddBooking(it)
@@ -304,13 +322,14 @@ fun BookingScreen(
     }
     if (showTimetable) {
         TimetableDialog(
-            day = selectedDay,
+            date = selectedDate,
+            maxDate = maxDate,
             today = today,
             facilities = facilities,
             bookings = bookings,
             role = role,
             residentUnit = residentUnit,
-            onDayChange = { selectedDay = it.coerceIn(1, DAYS_IN_MONTH) },
+            onDayChange = { selectDate(it) },
             onDismiss = { showTimetable = false }
         )
     }
@@ -375,16 +394,31 @@ fun BookingScreen(
 
 @Composable
 private fun MonthCalendar(
-    selectedDay: Int,
+    year: Int,
+    month: Int,
+    selectedDate: Int,
     today: Int,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
     bookedCount: (Int) -> Int,
     onSelect: (Int) -> Unit
 ) {
     val weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    val cells: List<Int?> = List<Int?>(FIRST_DAY_OFFSET) { null } + (1..DAYS_IN_MONTH).toList()
+    val cells: List<Int?> =
+        List<Int?>(firstDayOffset(year, month)) { null } + (1..daysInMonth(year, month)).toList()
     val weeks = cells.chunked(7)
     CondoCard {
-        Text("November 2026", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            DayArrow("‹", enabled = canGoPrevious, onClick = onPreviousMonth)
+            Text(monthTitle(year, month), style = MaterialTheme.typography.titleMedium)
+            DayArrow("›", enabled = canGoNext, onClick = onNextMonth)
+        }
         Spacer(Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach { name ->
@@ -405,14 +439,15 @@ private fun MonthCalendar(
                     if (day == null) {
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
                     } else {
+                        val date = makeDate(year, month, day)
                         CalendarCell(
                             day = day,
-                            selected = day == selectedDay,
-                            past = day < today,
-                            isToday = day == today,
-                            hasBookings = bookedCount(day) > 0,
+                            selected = date == selectedDate,
+                            past = date < today,
+                            isToday = date == today,
+                            hasBookings = bookedCount(date) > 0,
                             modifier = Modifier.weight(1f),
-                            onClick = { onSelect(day) }
+                            onClick = { onSelect(date) }
                         )
                     }
                 }
@@ -674,7 +709,8 @@ private fun TimetableEntryCard(onClick: () -> Unit) {
 
 @Composable
 private fun TimetableDialog(
-    day: Int,
+    date: Int,
+    maxDate: Int,
     today: Int,
     facilities: List<Facility>,
     bookings: List<FacilityBooking>,
@@ -725,14 +761,14 @@ private fun TimetableDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    DayArrow("‹", enabled = day > 1) { onDayChange(day - 1) }
+                    DayArrow("‹", enabled = date > today) { onDayChange(addDays(date, -1)) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(dayLabel(day), style = MaterialTheme.typography.titleMedium)
-                        if (day == today) {
+                        Text(dayLabel(date), style = MaterialTheme.typography.titleMedium)
+                        if (date == today) {
                             Text("Today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    DayArrow("›", enabled = day < DAYS_IN_MONTH) { onDayChange(day + 1) }
+                    DayArrow("›", enabled = date < maxDate) { onDayChange(addDays(date, 1)) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -833,7 +869,7 @@ private fun TimetableDialog(
                                 facilities.forEach { facility ->
                                     TimetableRow(
                                         bookings = bookings.filter {
-                                            it.facility == facility.name && it.date == day && it.occupiesSlot()
+                                            it.facility == facility.name && it.date == date && it.occupiesSlot()
                                         },
                                         role = role,
                                         residentUnit = residentUnit,

@@ -9,6 +9,8 @@ import com.example.condominium_maintenance_system.ui.Facility
 import com.example.condominium_maintenance_system.ui.FacilityBooking
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.overlaps
+import com.example.condominium_maintenance_system.ui.dateToIso
+import com.example.condominium_maintenance_system.ui.isoToDate
 import io.github.jan.supabase.postgrest.from
 
 private const val TABLE = "condotrack_facility_bookings"
@@ -43,7 +45,7 @@ class BookingRepository {
                 residentName = profile.fullName,
                 unitCode = unitCode,
                 facility = booking.facility,
-                bookingDay = booking.date,
+                bookingDate = dateToIso(booking.date),
                 slot = booking.slot,
                 startMinute = booking.startMinute,
                 endMinute = booking.endMinute
@@ -105,7 +107,7 @@ class BookingRepository {
     private fun FacilityBookingRow.toDomain() = FacilityBooking(
         facility = facility,
         unit = unitCode,
-        date = bookingDay,
+        date = isoToDate(bookingDate),
         slot = slot,
         status = status,
         id = id,
