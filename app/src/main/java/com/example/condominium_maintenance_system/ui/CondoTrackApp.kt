@@ -675,19 +675,20 @@ private fun AuthenticatedCondoTrack(
                             onPosted()
                         }
                     },
-                    onMarkResolved = {
-                        val status = it.resolvedStatus()
-                        lostFoundViewModel.markResolved(currentProfile, it)
-                        emitNotification(
-                            "LOST_FOUND_STATUS",
-                            NotificationCategory.LOST_FOUND,
-                            "Lost & found updated",
-                            "${it.title} is now $status.",
-                            AppDestination.LOST_FOUND,
-                            null,
-                            null,
-                            "ALL"
-                        )
+                    onMarkResolved = { item ->
+                        val status = item.resolvedStatus()
+                        lostFoundViewModel.markResolved(currentProfile, item) {
+                            emitNotification(
+                                "LOST_FOUND_STATUS",
+                                NotificationCategory.LOST_FOUND,
+                                "Lost & found updated",
+                                "${item.title} is now $status.",
+                                AppDestination.LOST_FOUND,
+                                null,
+                                null,
+                                "ALL"
+                            )
+                        }
                     },
                     onDeletePost = { lostFoundViewModel.deletePost(currentProfile, it) },
                     onAddComment = { item, body ->

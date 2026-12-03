@@ -78,7 +78,7 @@ class LostFoundViewModel(
         }
     }
 
-    fun markResolved(profile: UserProfile, item: LostFoundItem) {
+    fun markResolved(profile: UserProfile, item: LostFoundItem, onResolved: () -> Unit = {}) {
         if (!item.canMarkResolved(profile)) {
             _state.update { it.copy(error = "You can only update your own post.") }
             return
@@ -92,6 +92,7 @@ class LostFoundViewModel(
             }
                 .onSuccess { items ->
                     _state.update { it.copy(items = items, message = "Marked as $newStatus.") }
+                    onResolved()
                 }
                 .onFailure { error ->
                     _state.update { it.copy(error = error.userMessage("Unable to update the post.")) }
