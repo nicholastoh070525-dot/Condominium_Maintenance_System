@@ -38,7 +38,6 @@ class VisitorRepository {
             NewVisitorPayload(
                 residentId = profile.id,
                 visitorName = request.name.trim(),
-                vehicleType = request.vehicleType.trim(),
                 vehicleColor = request.vehicleColor.trim(),
                 numberPlate = request.plate.trim().uppercase(),
                 visitAt = request.visitTime,
@@ -119,7 +118,6 @@ class VisitorRepository {
         status = status,
         id = id,
         residentId = residentId,
-        vehicleType = vehicleType,
         vehicleColor = vehicleColor,
         note = note,
         unitCode = unitCode,

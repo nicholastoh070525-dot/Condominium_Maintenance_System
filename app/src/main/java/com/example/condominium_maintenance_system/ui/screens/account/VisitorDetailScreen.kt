@@ -85,7 +85,7 @@ fun VisitorDetailScreen(
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                "${visitor.vehicleType} · ${visitor.vehicleColor} · ${visitor.plate}",
+                                "${visitor.vehicleColor} · ${visitor.plate}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFFD6E1F9)
                             )
@@ -110,7 +110,6 @@ fun VisitorDetailScreen(
                         DetailRow("Visitor", visitor.name)
                         DetailRow("Unit", visitor.unitCode.ifBlank { "—" })
                         DetailRow("Resident", visitor.residentName.ifBlank { "—" })
-                        DetailRow("Car type", visitor.vehicleType)
                         DetailRow("Vehicle color", visitor.vehicleColor)
                         DetailRow("Number plate", visitor.plate)
                         DetailRow("Visit time", displayVisitTime(visitor.visitTime))

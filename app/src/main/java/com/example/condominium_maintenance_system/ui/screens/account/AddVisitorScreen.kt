@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.VisitorDateTimeRules
-import com.example.condominium_maintenance_system.data.model.VisitorRules
 import com.example.condominium_maintenance_system.ui.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
@@ -61,7 +60,6 @@ fun AddVisitorScreen(
     onSubmit: (VisitorRequest) -> Unit
 ) {
     var visitorName by remember { mutableStateOf("") }
-    var vehicleType by remember { mutableStateOf("") }
     var vehicleColor by remember { mutableStateOf("") }
     var plate by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
@@ -145,16 +143,6 @@ fun AddVisitorScreen(
                         value = visitorName,
                         onValueChange = {
                             visitorName = it
-                            validationMessage = null
-                        }
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    VisitorOutlinedField(
-                        label = "Car type",
-                        value = vehicleType,
-                        placeholder = "Sedan, SUV, motorcycle…",
-                        onValueChange = {
-                            vehicleType = it.take(VisitorRules.MAX_VEHICLE_TYPE_LENGTH)
                             validationMessage = null
                         }
                     )
@@ -251,8 +239,6 @@ fun AddVisitorScreen(
                         timeError = dateTime.timeError
                         validationMessage = when {
                             visitorName.isBlank() -> "Enter the visitor name."
-                            VisitorRules.vehicleTypeValidationMessage(vehicleType) != null ->
-                                VisitorRules.vehicleTypeValidationMessage(vehicleType)
                             vehicleColor.isBlank() -> "Enter the vehicle color."
                             plate.isBlank() -> "Enter the vehicle number plate."
                             !dateTime.isValid -> "Correct the date and time before continuing."
@@ -266,7 +252,6 @@ fun AddVisitorScreen(
                                     visitTime = dateTime.isoValue,
                                     bay = "",
                                     status = "PENDING",
-                                    vehicleType = vehicleType.trim(),
                                     vehicleColor = vehicleColor.trim(),
                                     note = note.trim()
                                 )

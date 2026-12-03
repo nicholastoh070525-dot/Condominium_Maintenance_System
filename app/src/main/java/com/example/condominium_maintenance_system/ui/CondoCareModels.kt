@@ -51,7 +51,6 @@ data class VisitorRequest(
     val status: String,
     val id: String = "",
     val residentId: String = "",
-    val vehicleType: String = "Not specified",
     val vehicleColor: String = "Silver",
     val note: String = "",
     val unitCode: String = "",

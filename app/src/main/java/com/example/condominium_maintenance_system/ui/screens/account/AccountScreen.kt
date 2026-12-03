@@ -532,7 +532,7 @@ internal fun ResidentVisitorCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${visitor.vehicleType} · ${visitor.vehicleColor} · ${displayVisitTime(visitor.visitTime)}",
+                    "${visitor.vehicleColor} · ${displayVisitTime(visitor.visitTime)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -572,7 +572,7 @@ private fun PendingVisitorCard(
                 )
                 Spacer(Modifier.height(5.dp))
                 Text(
-                    "${visitor.vehicleType} · ${visitor.vehicleColor} · ${visitor.plate}",
+                    "${visitor.vehicleColor} · ${visitor.plate}",
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
@@ -1064,7 +1064,7 @@ private fun VisitorDecisionDialog(
                         DetailRow("Type", "Visitor request")
                         DetailRow("Visitor", visitor.name)
                         DetailRow("Requested by", "${visitor.residentName} · ${visitor.unitCode}")
-                        DetailRow("Vehicle", "${visitor.vehicleType} · ${visitor.vehicleColor} · ${visitor.plate}")
+                        DetailRow("Vehicle", "${visitor.vehicleColor} · ${visitor.plate}")
                         DetailRow("Visit time", displayVisitTime(visitor.visitTime))
                     }
                     Spacer(Modifier.height(18.dp))
@@ -1133,7 +1133,6 @@ internal fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailRow("Visitor", pass.name)
                 DetailRow("Unit", pass.unitCode)
-                DetailRow("Car type", pass.vehicleType)
                 DetailRow("Vehicle color", pass.vehicleColor)
                 DetailRow("Number plate", pass.plate)
                 DetailRow("Visit time", displayVisitTime(pass.visitTime))

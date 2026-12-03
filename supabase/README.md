@@ -55,7 +55,7 @@ that the account already exists.
 | `id` | uuid | Primary key, default `gen_random_uuid()` |
 | `resident_id` | uuid | Default `auth.uid()`; references `auth.users.id` |
 | `visitor_name` | text | Required |
-| `vehicle_type` | text | Required; free text up to 40 characters, defaults to `Not specified` |
+| `vehicle_type` | text | Legacy column retained for existing records; new app requests do not send it |
 | `vehicle_color` | text | Required |
 | `number_plate` | text | Required |
 | `visit_at` | timestamptz | No default; app supplies the visit time |

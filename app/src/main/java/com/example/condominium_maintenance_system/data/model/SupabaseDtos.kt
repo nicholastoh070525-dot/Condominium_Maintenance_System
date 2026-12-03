@@ -31,7 +31,6 @@ data class VisitorRow(
     val id: String,
     @SerialName("resident_id") val residentId: String,
     @SerialName("visitor_name") val visitorName: String,
-    @SerialName("vehicle_type") val vehicleType: String = "Not specified",
     @SerialName("vehicle_color") val vehicleColor: String,
     @SerialName("number_plate") val numberPlate: String,
     @SerialName("visit_at") val visitAt: String,
@@ -91,7 +90,6 @@ data class NewProfilePayload(
 data class NewVisitorPayload(
     @SerialName("resident_id") val residentId: String,
     @SerialName("visitor_name") val visitorName: String,
-    @SerialName("vehicle_type") val vehicleType: String,
     @SerialName("vehicle_color") val vehicleColor: String,
     @SerialName("number_plate") val numberPlate: String,
     @SerialName("visit_at") val visitAt: String,
