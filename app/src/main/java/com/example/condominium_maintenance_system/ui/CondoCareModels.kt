@@ -145,11 +145,6 @@ data class Facility(
     val id: String = ""
 )
 
-fun dayLabel(day: Int): String {
-    val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-    return "${names[(day - 1) % 7]}, $day Nov"
-}
-
 fun FacilityBooking.occupiesSlot(): Boolean =
     status == "Pending" || status == "Approved"
 

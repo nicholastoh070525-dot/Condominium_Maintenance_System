@@ -49,23 +49,20 @@ private fun todayInCalendar(): Int {
     }
 }
 
-private val facilityAccents = listOf(
-    BluePrimary,
-    Purple,
-    Gold,
-    Color(0xFF3E5FBF),
-    Success,
-    Coral
+private val facilityPalettes = listOf(
+    BluePale to BluePrimary,
+    PurplePale to Purple,
+    GoldPale to Gold,
+    Color(0xFFE8EDFF) to Color(0xFF3E5FBF),
+    SuccessPale to Success,
+    CoralPale to Coral
 )
 
 private val symbolOptions = listOf("≈", "✧", "♨", "⚑", "✦", "★")
 
-// The same facility name always gets the same theme-aware colours
-@Composable
-private fun paletteFor(name: String): Pair<Color, Color> {
-    val accent = facilityAccents[(name.hashCode() and Int.MAX_VALUE) % facilityAccents.size]
-    return accentContainer(accent) to accentContent(accent)
-}
+// The same facility name always gets the same colours
+private fun paletteFor(name: String): Pair<Color, Color> =
+    facilityPalettes[(name.hashCode() and Int.MAX_VALUE) % facilityPalettes.size]
 
 private fun nowMinutes(): Int {
     val now = Calendar.getInstance()
