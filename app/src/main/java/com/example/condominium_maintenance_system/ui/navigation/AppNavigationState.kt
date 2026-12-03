@@ -2,9 +2,15 @@ package com.example.condominium_maintenance_system.ui.navigation
 
 import com.example.condominium_maintenance_system.ui.AppDestination
 
+enum class VisitorParkingTab(val label: String) {
+    ACTIVE("Active"),
+    HISTORY("History")
+}
+
 data class AppNavigationState(
     val current: AppDestination,
-    val backStack: List<AppDestination> = emptyList()
+    val backStack: List<AppDestination> = emptyList(),
+    val visitorParkingTab: VisitorParkingTab = VisitorParkingTab.ACTIVE
 ) {
     fun navigateTo(next: AppDestination): AppNavigationState =
         if (next == current) {
@@ -18,6 +24,9 @@ data class AppNavigationState(
 
     fun replace(next: AppDestination): AppNavigationState =
         copy(current = next)
+
+    fun selectVisitorParkingTab(next: VisitorParkingTab): AppNavigationState =
+        copy(visitorParkingTab = next)
 
     fun goBack(fallback: AppDestination): AppNavigationState {
         val next = backStack.lastOrNull() ?: fallback

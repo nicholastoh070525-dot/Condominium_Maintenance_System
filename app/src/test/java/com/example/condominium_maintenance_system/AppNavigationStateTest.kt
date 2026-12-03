@@ -2,6 +2,7 @@ package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.ui.AppDestination
 import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
+import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,5 +40,19 @@ class AppNavigationStateTest {
 
         assertTrue(state.backStack.isEmpty())
         assertEquals(AppDestination.HOME, state.goBack(AppDestination.HOME).current)
+    }
+
+    @Test
+    fun visitorHistoryIsRestoredAfterClosingAVisitorRecord() {
+        val state = AppNavigationState(AppDestination.HOME)
+            .navigateTo(AppDestination.ACCESS)
+            .navigateTo(AppDestination.VISITOR_PARKING)
+            .selectVisitorParkingTab(VisitorParkingTab.HISTORY)
+            .navigateTo(AppDestination.VISITOR_DETAIL)
+
+        val returned = state.goBack(AppDestination.HOME)
+
+        assertEquals(AppDestination.VISITOR_PARKING, returned.current)
+        assertEquals(VisitorParkingTab.HISTORY, returned.visitorParkingTab)
     }
 }

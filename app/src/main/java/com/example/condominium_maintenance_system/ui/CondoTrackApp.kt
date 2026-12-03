@@ -49,6 +49,7 @@ import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
+import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
 import com.example.condominium_maintenance_system.ui.screens.account.AddVisitorScreen
 import com.example.condominium_maintenance_system.ui.screens.account.ApprovedOutcomesScreen
@@ -88,13 +89,22 @@ import kotlinx.coroutines.launch
 
 private val appNavigationStateSaver = listSaver<AppNavigationState, String>(
     save = { state ->
-        listOf(state.current.name) + state.backStack.map(AppDestination::name)
+        listOf("v2", state.current.name, state.visitorParkingTab.name) +
+            state.backStack.map(AppDestination::name)
     },
     restore = { values ->
-        AppNavigationState(
-            current = AppDestination.valueOf(values.first()),
-            backStack = values.drop(1).map(AppDestination::valueOf)
-        )
+        if (values.firstOrNull() == "v2") {
+            AppNavigationState(
+                current = AppDestination.valueOf(values[1]),
+                backStack = values.drop(3).map(AppDestination::valueOf),
+                visitorParkingTab = VisitorParkingTab.valueOf(values[2])
+            )
+        } else {
+            AppNavigationState(
+                current = AppDestination.valueOf(values.first()),
+                backStack = values.drop(1).map(AppDestination::valueOf)
+            )
+        }
     }
 )
 
@@ -958,7 +968,9 @@ private fun AuthenticatedCondoTrack(
                     loading = visitorState.loading,
                     processingId = visitorState.processingId,
                     activePass = visitorState.activePass,
+                    selectedTab = navigation.visitorParkingTab,
                     onBack = ::goBack,
+                    onTabSelected = { navigation = navigation.selectVisitorParkingTab(it) },
                     onAddVisitor = { navigate(AppDestination.ADD_VISITOR) },
                     onOpenPass = { visitor -> visitorViewModel.openPass(visitor, currentProfile.id) },
                     onOpenDetail = { visitor ->
