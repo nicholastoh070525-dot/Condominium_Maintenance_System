@@ -34,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.condominium_maintenance_system.data.model.ContentLimits
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -58,6 +58,7 @@ import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.InfoBanner
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
+import com.example.condominium_maintenance_system.ui.components.CondoTextField
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
@@ -185,27 +186,26 @@ fun NewRequestScreen(
                 }
             }
             item {
-                OutlinedTextField(
+                CondoTextField(
                     value = title,
-                    onValueChange = { if (it.length <= 80) title = it },
-                    label = { Text("Short title") },
-                    placeholder = { Text("Example: Kitchen sink is leaking") },
-                    supportingText = { Text("${title.length}/80") },
+                    onValueChange = { title = it },
+                    label = "Short title",
+                    placeholder = "Example: Kitchen sink is leaking",
+                    maxLength = ContentLimits.MAINTENANCE_TITLE,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             item {
-                OutlinedTextField(
+                CondoTextField(
                     value = description,
-                    onValueChange = { if (it.length <= 800) description = it },
-                    label = { Text("Describe the problem") },
-                    placeholder = { Text("Where is it, when did it start, and what have you noticed?") },
+                    onValueChange = { description = it },
+                    label = "Describe the problem",
+                    placeholder = "Where is it, when did it start, and what have you noticed?",
                     minLines = 5,
-                    supportingText = { Text("${description.length}/800") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    maxLines = 10,
+                    maxLength = ContentLimits.MAINTENANCE_DESCRIPTION,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             item {

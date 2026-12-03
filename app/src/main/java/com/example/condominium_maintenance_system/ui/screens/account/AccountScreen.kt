@@ -80,24 +80,22 @@ import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.theme.BluePale
+import com.example.condominium_maintenance_system.ui.theme.BluePrimary
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import com.example.condominium_maintenance_system.ui.theme.Coral
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
-import com.example.condominium_maintenance_system.ui.theme.Ink
-import com.example.condominium_maintenance_system.ui.theme.PurplePale
+import com.example.condominium_maintenance_system.ui.theme.Success
 
 private val ApproveGreen = Color(0xFF218B55)
-private val ApprovePale = Color(0xFFE7F6EC)
 private val RejectRed = Color(0xFFD63F32)
-private val RejectPale = Color(0xFFFFEAE7)
 
-private val avatarPalettes = listOf(
-    "AM" to (Color(0xFFFFF0DD) to Color(0xFF3F3027)),
-    "⌂" to (Color(0xFFDCE7FF) to Color(0xFF173B86)),
-    "✦" to (Color(0xFFEFEAFF) to Color(0xFF574294)),
-    "☀" to (Color(0xFFFFF4D7) to Color(0xFF73501B)),
-    "≈" to (Color(0xFFDFF4FF) to Color(0xFF17617D)),
-    "◇" to (Color(0xFFE5FBEF) to Color(0xFF296348))
+private val avatarAccents = mapOf(
+    "AM" to Color(0xFFB9824E),
+    "⌂" to BluePrimary,
+    "✦" to Color(0xFF8069D6),
+    "☀" to Color(0xFFE8B44A),
+    "≈" to Color(0xFF278DAE),
+    "◇" to Success
 )
 
 @Composable
@@ -518,7 +516,7 @@ internal fun ResidentVisitorCard(
             Box(
                 modifier = Modifier
                     .size(43.dp)
-                    .background(BluePale, RoundedCornerShape(14.dp)),
+                    .background(accentContainer(BluePrimary), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Glyph(GlyphType.CARD, MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
@@ -586,15 +584,15 @@ private fun PendingVisitorCard(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DecisionIconButton(
-                        background = ApprovePale,
-                        foreground = ApproveGreen,
+                        background = accentContainer(ApproveGreen),
+                        foreground = accentContent(ApproveGreen),
                         glyph = GlyphType.CHECK,
                         label = "Approve visitor",
                         onClick = onApprove
                     )
                     DecisionIconButton(
-                        background = RejectPale,
-                        foreground = RejectRed,
+                        background = accentContainer(RejectRed),
+                        foreground = accentContent(RejectRed),
                         glyph = GlyphType.CLOSE,
                         label = "Reject visitor",
                         onClick = onReject
@@ -766,7 +764,7 @@ fun EditProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    avatarPalettes.forEach { (key, colors) ->
+                    avatarAccents.forEach { (key, accent) ->
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
@@ -776,13 +774,17 @@ fun EditProfileScreen(
                                     avatarUrl = null
                                 },
                             shape = RoundedCornerShape(13.dp),
-                            color = colors.first,
+                            color = accentContainer(accent),
                             border = if (avatarKey == key && avatarUrl == null) {
                                 androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                             } else null
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(key, color = colors.second, fontWeight = FontWeight.Bold)
+                                Text(
+                                    key,
+                                    color = accentContent(accent),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -953,14 +955,19 @@ fun EditProfileScreen(
 
 @Composable
 private fun ProfileAvatar(profile: UserProfile?, size: Dp) {
-    val palette = avatarPalettes.firstOrNull { it.first == profile?.avatarKey }?.second
-        ?: (GoldPale to Ink)
+    val accent = avatarAccents[profile?.avatarKey] ?: Color(0xFFB9824E)
+    val background = accentContainer(accent)
+    val foreground = accentContent(accent)
     Box(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.32f))
-            .background(palette.first)
-            .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(size * 0.32f)),
+            .background(background)
+            .border(
+                2.dp,
+                MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(size * 0.32f)
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (!profile?.avatarUrl.isNullOrBlank()) {
@@ -973,7 +980,7 @@ private fun ProfileAvatar(profile: UserProfile?, size: Dp) {
         } else {
             Text(
                 profile?.avatarKey ?: "CT",
-                color = palette.second,
+                color = foreground,
                 style = if (size >= 60.dp) {
                     MaterialTheme.typography.titleLarge
                 } else {
@@ -994,8 +1001,9 @@ private fun VisitorDecisionDialog(
     onConfirm: () -> Unit
 ) {
     val approve = status == "APPROVED"
-    val accent = if (approve) ApproveGreen else RejectRed
-    val pale = if (approve) ApprovePale else RejectPale
+    val accentBase = if (approve) ApproveGreen else RejectRed
+    val accent = accentContent(accentBase)
+    val pale = accentContainer(accentBase)
 
     Dialog(
         onDismissRequest = { if (!processing) onDismiss() },
@@ -1115,10 +1123,15 @@ internal fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(62.dp)
-                        .background(ApprovePale, CircleShape),
+                        .background(accentContainer(ApproveGreen), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Glyph(GlyphType.CHECK, ApproveGreen, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                    Glyph(
+                        GlyphType.CHECK,
+                        accentContent(ApproveGreen),
+                        modifier = Modifier.size(32.dp),
+                        strokeWidth = 3.dp
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Vehicle pass", style = MaterialTheme.typography.headlineMedium)

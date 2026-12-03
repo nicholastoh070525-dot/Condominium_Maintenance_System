@@ -12,8 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -21,8 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -31,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +46,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.condominium_maintenance_system.data.model.ContentLimits
 import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
 import com.example.condominium_maintenance_system.ui.UserRole
 import com.example.condominium_maintenance_system.ui.components.Avatar
+import com.example.condominium_maintenance_system.ui.components.CondoTextField
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
@@ -51,9 +63,9 @@ import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueBright
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.theme.Gold
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -66,9 +78,13 @@ fun AnnouncementsScreen(
     onBack: () -> Unit,
     onPost: (title: String, body: String, pinned: Boolean) -> Unit,
     onMarkRead: (CommunityAnnouncement) -> Unit,
+    onDelete: (CommunityAnnouncement) -> Unit,
     onAction: (String) -> Unit
 ) {
     var showPostDialog by remember { mutableStateOf(false) }
+    var selectedAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var announcementToDelete by remember { mutableStateOf<CommunityAnnouncement?>(null) }
+    val selectedAnnouncement = announcements.firstOrNull { it.id == selectedAnnouncementId }
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = "Announcements",
@@ -99,7 +115,10 @@ fun AnnouncementsScreen(
                     AnnouncementCard(
                         announcement = announcement,
                         management = role == UserRole.MANAGEMENT,
-                        onClick = { onMarkRead(announcement) }
+                        onClick = {
+                            selectedAnnouncementId = announcement.id
+                            if (!announcement.read) onMarkRead(announcement)
+                        }
                     )
                 }
             }
@@ -121,6 +140,45 @@ fun AnnouncementsScreen(
                 onPost(title, body, pinned)
                 showPostDialog = false
             }
+        )
+    }
+
+    selectedAnnouncement?.let { announcement ->
+        AnnouncementDetailDialog(
+            announcement = announcement,
+            canDelete = role == UserRole.MANAGEMENT,
+            onDelete = {
+                selectedAnnouncementId = null
+                announcementToDelete = announcement
+            },
+            onDismiss = { selectedAnnouncementId = null }
+        )
+    }
+
+    announcementToDelete?.let { announcement ->
+        AlertDialog(
+            onDismissRequest = { announcementToDelete = null },
+            title = { Text("Delete announcement?") },
+            text = { Text("\"${announcement.title}\" will be removed for everyone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        announcementToDelete = null
+                        onDelete(announcement)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { announcementToDelete = null }) {
+                    Text("Keep")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
         )
     }
 }
@@ -182,19 +240,40 @@ fun AnnouncementIntro(role: UserRole) {
 fun AnnouncementCard(
     announcement: CommunityAnnouncement,
     management: Boolean,
+    showReadHint: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pinned = announcement.pinned
+    val cardColor = if (pinned) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
+    }
+    val primaryText = if (pinned) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryText = if (pinned) {
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val accent = if (pinned) MaterialTheme.colorScheme.primary else Gold
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = if (pinned) BlueDeep else MaterialTheme.colorScheme.surface,
-        border = if (pinned) null else BorderStroke(
+        color = cardColor,
+        border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            if (pinned) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -202,23 +281,30 @@ fun AnnouncementCard(
                 Avatar(
                     initials = initials(announcement.authorName),
                     modifier = Modifier.size(42.dp),
-                    background = if (pinned) BlueBright else GoldPale,
-                    foreground = if (pinned) Color.White else Color(0xFF6A4B39)
+                    background = if (pinned) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        accentContainer(Gold)
+                    },
+                    foreground = if (pinned) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        accentContent(Gold)
+                    }
                 )
                 Spacer(Modifier.size(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         announcement.authorName,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (pinned) Color.White else MaterialTheme.colorScheme.onSurface,
+                        color = primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         "${formatAnnouncementTime(announcement.createdAt)} · ${if (announcement.read) "Read" else "New"}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (pinned) Color.White.copy(alpha = 0.66f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryText
                     )
                 }
                 if (announcement.pinned) {
@@ -231,14 +317,17 @@ fun AnnouncementCard(
             Text(
                 announcement.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (pinned) Color.White else MaterialTheme.colorScheme.onSurface
+                color = primaryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(5.dp))
             Text(
                 announcement.body,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (pinned) Color.White.copy(alpha = 0.76f)
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                color = secondaryText,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
             if (management) {
                 Row(
@@ -250,13 +339,32 @@ fun AnnouncementCard(
                     Text(
                         "Published by management",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (pinned) Color.White.copy(alpha = 0.58f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryText,
                     )
                     Text(
                         if (announcement.pinned) "Featured" else "Standard",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (pinned) Color(0xFFC8D6FA) else MaterialTheme.colorScheme.primary
+                        color = accent
+                    )
+                }
+            }
+            if (showReadHint) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Tap to read details",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent
+                    )
+                    Text(
+                        "  ›",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent
                     )
                 }
             }
@@ -273,72 +381,243 @@ private fun AnnouncementComposer(
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var pinned by remember { mutableStateOf(false) }
-    AlertDialog(
+    val valid = title.isNotBlank() &&
+        body.isNotBlank() &&
+        title.length <= ContentLimits.ANNOUNCEMENT_TITLE &&
+        body.length <= ContentLimits.ANNOUNCEMENT_BODY
+
+    Dialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(26.dp),
-        title = {
-            Column {
-                Text("New announcement", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Residents and management will receive a notification.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Announcement title") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
-                )
-                OutlinedTextField(
-                    value = body,
-                    onValueChange = { body = it },
-                    label = { Text("Message") },
-                    minLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
-                )
-                Surface(color = BluePale, shape = RoundedCornerShape(16.dp)) {
-                    Row(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 620.dp)
+                .heightIn(max = 720.dp)
+                .imePadding(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "New announcement",
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "Residents and management receive an individual copy.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(38.dp)
+                            .clickable(onClick = onDismiss),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Pin on home", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                "Keep this notice at the top of the feed.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Box(contentAlignment = Alignment.Center) {
+                            Glyph(
+                                GlyphType.CLOSE,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
-                        Switch(checked = pinned, onCheckedChange = { pinned = it })
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    CondoTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = "Announcement title",
+                        placeholder = "Example: Water interruption on Friday",
+                        singleLine = true,
+                        maxLength = ContentLimits.ANNOUNCEMENT_TITLE
+                    )
+                    CondoTextField(
+                        value = body,
+                        onValueChange = { body = it },
+                        label = "Message",
+                        placeholder = "Write the important details residents need to know.",
+                        minLines = 8,
+                        maxLines = 12,
+                        maxLength = ContentLimits.ANNOUNCEMENT_BODY
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Pin on home", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    "Keep this notice at the top of the feed.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = pinned, onCheckedChange = { pinned = it })
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !posting) {
+                        Text("Cancel")
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Button(
+                        onClick = { onSubmit(title.trim(), body.trim(), pinned) },
+                        enabled = valid && !posting,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(if (posting) "Publishing…" else "Publish")
                     }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSubmit(title, body, pinned) },
-                enabled = title.isNotBlank() && body.isNotBlank() && !posting,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text(if (posting) "Publishing…" else "Publish")
+        }
+    }
+}
+
+@Composable
+fun AnnouncementDetailDialog(
+    announcement: CommunityAnnouncement,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .widthIn(max = 620.dp)
+                .heightIn(max = 720.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Avatar(
+                        initials = initials(announcement.authorName),
+                        background = if (announcement.pinned) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            accentContainer(Gold)
+                        },
+                        foreground = if (announcement.pinned) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            accentContent(Gold)
+                        }
+                    )
+                    Spacer(Modifier.size(11.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            announcement.authorName,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            formatAnnouncementTime(announcement.createdAt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill(
+                        if (announcement.pinned) "PINNED" else "ANNOUNCEMENT",
+                        if (announcement.pinned) PillTone.GOLD else PillTone.BLUE
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 20.dp)
+                ) {
+                    Text(
+                        announcement.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SelectionContainer {
+                        Text(
+                            announcement.body,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    if (canDelete) {
+                        TextButton(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text("Delete announcement")
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Close")
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 fun formatAnnouncementTime(raw: String): String {

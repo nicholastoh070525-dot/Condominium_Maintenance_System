@@ -3,6 +3,7 @@ package com.example.condominium_maintenance_system.data.repository
 import com.example.condominium_maintenance_system.data.model.AnnouncementReadRow
 import com.example.condominium_maintenance_system.data.model.CommunityAnnouncementRow
 import com.example.condominium_maintenance_system.data.model.CondoNotificationRow
+import com.example.condominium_maintenance_system.data.model.ContentLimits
 import com.example.condominium_maintenance_system.data.model.DeviceTokenPayload
 import com.example.condominium_maintenance_system.data.model.NewAnnouncementReadPayload
 import com.example.condominium_maintenance_system.data.model.NewCommunityAnnouncementPayload
@@ -169,6 +170,12 @@ class NotificationRepository {
         require(profile.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT) {
             "Only management can publish announcements."
         }
+        require(title.trim().length <= ContentLimits.ANNOUNCEMENT_TITLE) {
+            "Announcement title must not exceed ${ContentLimits.ANNOUNCEMENT_TITLE} characters."
+        }
+        require(body.trim().length <= ContentLimits.ANNOUNCEMENT_BODY) {
+            "Announcement message must not exceed ${ContentLimits.ANNOUNCEMENT_BODY} characters."
+        }
         client.from(ANNOUNCEMENTS_TABLE).insert(
             NewCommunityAnnouncementPayload(
                 authorId = profile.id,
@@ -182,24 +189,52 @@ class NotificationRepository {
     }
 
     suspend fun markAnnouncementRead(announcementId: String, userId: String) {
-        val exists = client.from(ANNOUNCEMENT_READS_TABLE)
-            .select {
-                filter {
-                    eq("announcement_id", announcementId)
-                    eq("user_id", userId)
-                }
-                limit(1)
-            }
-            .decodeList<AnnouncementReadRow>()
-            .isNotEmpty()
-        if (!exists) {
+        runCatching {
             client.from(ANNOUNCEMENT_READS_TABLE).insert(
                 NewAnnouncementReadPayload(
                     announcementId = announcementId,
                     userId = userId
                 )
             )
+        }.onFailure { error ->
+            val receiptExists = runCatching {
+                client.from(ANNOUNCEMENT_READS_TABLE)
+                    .select {
+                        filter {
+                            eq("announcement_id", announcementId)
+                            eq("user_id", userId)
+                        }
+                        limit(1)
+                    }
+                    .decodeList<AnnouncementReadRow>()
+                    .isNotEmpty()
+            }.getOrDefault(false)
+            if (!receiptExists && !error.isDuplicateReadReceipt()) throw error
         }
+    }
+
+    suspend fun deleteAnnouncement(announcementId: String) {
+        client.from(ANNOUNCEMENTS_TABLE).delete {
+            filter { eq("id", announcementId) }
+        }
+        check(
+            client.from(ANNOUNCEMENTS_TABLE)
+                .select {
+                    filter { eq("id", announcementId) }
+                    limit(1)
+                }
+                .decodeList<CommunityAnnouncementRow>()
+                .isEmpty()
+        ) {
+            "Announcement could not be deleted."
+        }
+    }
+
+    private fun Throwable.isDuplicateReadReceipt(): Boolean {
+        val message = message.orEmpty().lowercase()
+        return "23505" in message ||
+            "duplicate key" in message ||
+            "announcement_reads_pkey" in message
     }
 
     private fun CondoNotificationRow.toDomain() = CondoNotification(

@@ -211,6 +211,42 @@ class NotificationViewModel(
         }
     }
 
+    fun deleteAnnouncement(
+        announcement: CommunityAnnouncement,
+        onDeleted: () -> Unit = {}
+    ) {
+        val profile = currentProfile ?: return
+        if (profile.role.name != "MANAGEMENT") {
+            _state.update { it.copy(error = "Only management can delete announcements.") }
+            return
+        }
+        val previous = _state.value.announcements
+        _state.update {
+            it.copy(
+                announcements = it.announcements.filterNot { item -> item.id == announcement.id },
+                error = null
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.deleteAnnouncement(announcement.id) }
+            .onSuccess {
+                _state.update {
+                    it.copy(
+                        message = "Announcement deleted."
+                    )
+                }
+                onDeleted()
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        announcements = previous,
+                        error = error.userMessage("Unable to delete the announcement.")
+                    )
+                }
+            }
+        }
+    }
+
     fun markAnnouncementRead(announcement: CommunityAnnouncement) {
         val profile = currentProfile ?: return
         viewModelScope.launch {

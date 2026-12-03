@@ -449,6 +449,9 @@ private fun AuthenticatedCondoTrack(
                     onAnnouncementRead = {
                         notificationViewModel.markAnnouncementRead(it)
                     },
+                    onDeleteAnnouncement = {
+                        notificationViewModel.deleteAnnouncement(it)
+                    },
                     onDrawerOpenChanged = { homeDrawerOpen = it }
                 )
 
@@ -701,6 +704,7 @@ private fun AuthenticatedCondoTrack(
                         notificationViewModel.postAnnouncement(currentProfile, title, body, pinned)
                     },
                     onMarkRead = notificationViewModel::markAnnouncementRead,
+                    onDelete = { notificationViewModel.deleteAnnouncement(it) },
                     onAction = showMessage
                 )
 

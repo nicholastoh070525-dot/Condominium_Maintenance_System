@@ -2,6 +2,7 @@ package com.example.condominium_maintenance_system.data.repository
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.example.condominium_maintenance_system.data.model.ContentLimits
 import com.example.condominium_maintenance_system.data.model.MaintenanceRequestRow
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.data.model.MaintenanceTaskRow
@@ -65,6 +66,12 @@ class MaintenanceRepository {
     ) {
         require(draft.title.trim().isNotBlank()) { "Enter a short issue title." }
         require(draft.description.trim().isNotBlank()) { "Describe the maintenance issue." }
+        require(draft.title.trim().length <= ContentLimits.MAINTENANCE_TITLE) {
+            "Issue title must not exceed ${ContentLimits.MAINTENANCE_TITLE} characters."
+        }
+        require(draft.description.trim().length <= ContentLimits.MAINTENANCE_DESCRIPTION) {
+            "Description must not exceed ${ContentLimits.MAINTENANCE_DESCRIPTION} characters."
+        }
         val unitCode = profile.unitCode?.takeIf { it.isNotBlank() }
             ?: error("A residential unit is required before submitting a request.")
 
@@ -105,6 +112,9 @@ class MaintenanceRepository {
             require(!update.technicianName.isNullOrBlank()) {
                 "Assign a technician or vendor before starting the request."
             }
+            require(update.technicianName.trim().length <= ContentLimits.MAINTENANCE_TECHNICIAN) {
+                "Technician name must not exceed ${ContentLimits.MAINTENANCE_TECHNICIAN} characters."
+            }
             require(!update.scheduledAt.isNullOrBlank()) {
                 "Choose a maintenance visit date and time."
             }
@@ -112,6 +122,9 @@ class MaintenanceRepository {
         if (nextStatus == "COMPLETED") {
             require(!update.report.isNullOrBlank()) {
                 "Add a maintenance report before completing this request."
+            }
+            require(update.report.trim().length <= ContentLimits.MAINTENANCE_REPORT) {
+                "Maintenance report must not exceed ${ContentLimits.MAINTENANCE_REPORT} characters."
             }
         }
 
@@ -185,6 +198,15 @@ class MaintenanceRepository {
     suspend fun createTask(manager: UserProfile, draft: MaintenanceTaskDraft) {
         require(draft.title.trim().isNotBlank()) { "Enter a task title." }
         require(draft.scheduledAt.isNotBlank()) { "Choose a date and time." }
+        require(draft.title.trim().length <= ContentLimits.MAINTENANCE_TASK_TITLE) {
+            "Task title must not exceed ${ContentLimits.MAINTENANCE_TASK_TITLE} characters."
+        }
+        require(draft.unit.trim().length <= ContentLimits.MAINTENANCE_LOCATION) {
+            "Location must not exceed ${ContentLimits.MAINTENANCE_LOCATION} characters."
+        }
+        require(draft.notes.orEmpty().trim().length <= ContentLimits.MAINTENANCE_TASK_NOTES) {
+            "Instructions must not exceed ${ContentLimits.MAINTENANCE_TASK_NOTES} characters."
+        }
         client.from(TASKS_TABLE).insert(
             NewMaintenanceTaskPayload(
                 title = draft.title.trim(),
@@ -207,6 +229,9 @@ class MaintenanceRepository {
         require(status in MaintenanceRules.taskStatuses) { "Choose a valid task status." }
         if (status == "COMPLETED") {
             require(!report.isNullOrBlank()) { "Add a short task report before completing it." }
+            require(report.trim().length <= ContentLimits.MAINTENANCE_REPORT) {
+                "Completion report must not exceed ${ContentLimits.MAINTENANCE_REPORT} characters."
+            }
         }
         client.from(TASKS_TABLE).update(
             {

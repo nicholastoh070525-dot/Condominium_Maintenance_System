@@ -42,7 +42,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +62,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.condominium_maintenance_system.data.model.ContentLimits
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -76,6 +77,7 @@ import com.example.condominium_maintenance_system.ui.MaintenanceTaskDraft
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
 import com.example.condominium_maintenance_system.ui.components.CondoCard
+import com.example.condominium_maintenance_system.ui.components.CondoTextField
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
@@ -1573,14 +1575,14 @@ private fun AssignRequestDialog(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = technician,
                     onValueChange = { technician = it },
-                    label = { Text("Assigned technician / vendor") },
-                    placeholder = { Text("Example: Rafiq A. · Plumbing") },
+                    label = "Assigned technician / vendor",
+                    placeholder = "Example: Rafiq A. · Plumbing",
+                    maxLength = ContentLimits.MAINTENANCE_TECHNICIAN,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(12.dp))
                 ScheduleField(
@@ -1669,16 +1671,15 @@ private fun CompleteRequestDialog(
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = report,
-                    onValueChange = { if (it.length <= 1500) report = it },
-                    label = { Text("Maintenance report (required)") },
-                    placeholder = {
-                        Text("Record the diagnosis, work completed, parts replaced and any follow-up advice.")
-                    },
+                    onValueChange = { report = it },
+                    label = "Maintenance report (required)",
+                    placeholder = "Record the diagnosis, work completed, parts replaced and any follow-up advice.",
                     minLines = 5,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    maxLines = 10,
+                    maxLength = ContentLimits.MAINTENANCE_REPORT,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (report.isBlank()) {
                     Spacer(Modifier.height(5.dp))
@@ -1829,24 +1830,24 @@ private fun CreateTaskDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = title,
-                    onValueChange = { if (it.length <= 100) title = it },
-                    label = { Text("Task title") },
-                    placeholder = { Text("Example: Inspect Tower B water pump") },
+                    onValueChange = { title = it },
+                    label = "Task title",
+                    placeholder = "Example: Inspect Tower B water pump",
+                    maxLength = ContentLimits.MAINTENANCE_TASK_TITLE,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(11.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = unit,
                     onValueChange = { unit = it },
-                    label = { Text("Unit or location") },
-                    placeholder = { Text("Example: Level 5 pump room") },
+                    label = "Unit or location",
+                    placeholder = "Example: Level 5 pump room",
+                    maxLength = ContentLimits.MAINTENANCE_LOCATION,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(11.dp))
                 Text("Priority", style = MaterialTheme.typography.labelLarge)
@@ -1866,13 +1867,15 @@ private fun CreateTaskDialog(
                     onValueChange = { scheduledAt = it }
                 )
                 Spacer(Modifier.height(11.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = notes,
-                    onValueChange = { if (it.length <= 800) notes = it },
-                    label = { Text("Instructions") },
+                    onValueChange = { notes = it },
+                    label = "Instructions",
+                    placeholder = "Add access instructions or work notes.",
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    maxLines = 8,
+                    maxLength = ContentLimits.MAINTENANCE_TASK_NOTES,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
@@ -1913,21 +1916,26 @@ private fun CompleteTaskDialog(
         onDismissRequest = onDismiss,
         title = { Text("Complete task", style = MaterialTheme.typography.headlineMedium) },
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text(
                     "${task.title}\n${task.unit} · ${MaintenanceRules.dateTimeSummary(task.scheduledAt)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                CondoTextField(
                     value = report,
-                    onValueChange = { if (it.length <= 1500) report = it },
-                    label = { Text("Completion report") },
-                    placeholder = { Text("What was inspected, repaired or replaced?") },
+                    onValueChange = { report = it },
+                    label = "Completion report",
+                    placeholder = "What was inspected, repaired or replaced?",
                     minLines = 5,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(15.dp)
+                    maxLines = 10,
+                    maxLength = ContentLimits.MAINTENANCE_REPORT,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
@@ -2072,74 +2080,113 @@ private fun MaintenanceCalendar(
     val weeks = cells.chunked(7)
     val monthTitle = SimpleDateFormat("MMMM yyyy", Locale.US).format(month.time)
 
-    CondoCard {
+    CondoCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "‹",
-                modifier = Modifier
-                    .clickable(onClick = onPreviousMonth)
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(monthTitle, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "›",
-                modifier = Modifier
-                    .clickable(onClick = onNextMonth)
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekdays.forEach { name ->
+            Column {
+                Text("Maintenance calendar", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    name,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
+                    "Tasks and scheduled complaint visits",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            StatusPill(
+                text = "${tasks.size + requests.size} scheduled",
+                tone = PillTone.BLUE
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        weeks.forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                for (index in 0 until 7) {
-                    val day = week.getOrNull(index)
-                    if (day == null) {
-                        Spacer(Modifier.weight(1f).aspectRatio(1f))
-                    } else {
-                        val taskCount = tasks.count {
-                            isSameDay(it.scheduledAt, month, day)
-                        }
-                        val requestCount = requests.count {
-                            isSameDay(it.scheduledAt, month, day)
-                        }
-                        CalendarDayCell(
-                            day = day,
-                            selected = day == selectedDay,
-                            today = isCurrentMonth(month) && day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH),
-                            hasTasks = taskCount > 0,
-                            hasComplaintVisit = requestCount > 0,
+        Spacer(Modifier.height(15.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CalendarNavigationButton("‹", onPreviousMonth)
+            Text(
+                monthTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            CalendarNavigationButton("›", onNextMonth)
+        }
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 9.dp)) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    weekdays.forEach { name ->
+                        Text(
+                            name.take(1),
                             modifier = Modifier.weight(1f),
-                            onClick = { onSelectDay(day) }
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+                weeks.forEach { week ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (index in 0 until 7) {
+                            val day = week.getOrNull(index)
+                            if (day == null) {
+                                Spacer(Modifier.weight(1f).height(46.dp))
+                            } else {
+                                val hasTask = tasks.any {
+                                    isSameDay(it.scheduledAt, month, day)
+                                }
+                                val hasRequest = requests.any {
+                                    isSameDay(it.scheduledAt, month, day)
+                                }
+                                CalendarDayCell(
+                                    day = day,
+                                    selected = day == selectedDay,
+                                    today = isCurrentMonth(month) &&
+                                        day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH),
+                                    hasTasks = hasTask,
+                                    hasComplaintVisit = hasRequest,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onSelectDay(day) }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(11.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CalendarLegendItem("Task", Gold)
             CalendarLegendItem("Complaint visit", MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun CalendarNavigationButton(label: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .size(38.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -2167,10 +2214,10 @@ private fun CalendarDayCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(13.dp)
     Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .height(46.dp)
             .padding(2.dp)
             .clip(shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
@@ -2185,10 +2232,11 @@ private fun CalendarDayCell(
             Text(
                 day.toString(),
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected || today) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (hasTasks) {
                     Box(
@@ -2212,7 +2260,7 @@ private fun CalendarDayCell(
                     )
                 }
                 if (!hasTasks && !hasComplaintVisit) {
-                    Spacer(Modifier.size(5.dp))
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         }
@@ -2231,60 +2279,132 @@ private fun CalendarAgenda(
     val title = SimpleDateFormat("EEEE, d MMMM", Locale.US).format(
         (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }.time
     )
-    CondoCard {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(9.dp))
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Selected day's agenda",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                StatusPill(
+                    "${dailyTasks.size + dailyRequests.size}",
+                    PillTone.BLUE
+                )
+            }
+            Spacer(Modifier.height(12.dp))
         if (dailyTasks.isEmpty() && dailyRequests.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Glyph(
+                            GlyphType.CALENDAR,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(9.dp))
             Text(
                 "No maintenance work is scheduled for this date.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+                    }
+                }
         }
         dailyTasks.forEach { task ->
             AgendaRow(
                 title = task.title,
                 detail = "${MaintenanceRules.timeSummary(task.scheduledAt)} · ${task.assigneeName}",
-                badge = MaintenanceRules.taskStatusLabel(task.status)
+                badge = MaintenanceRules.taskStatusLabel(task.status),
+                type = AgendaType.TASK
             )
         }
         dailyRequests.forEach { request ->
             AgendaRow(
                 title = request.title,
                 detail = "${MaintenanceRules.timeSummary(request.scheduledAt)} · ${request.unitCode}",
-                badge = MaintenanceRules.requestStatusLabel(request.status)
+                badge = MaintenanceRules.requestStatusLabel(request.status),
+                type = AgendaType.COMPLAINT_VISIT
             )
+        }
         }
     }
 }
+
+private enum class AgendaType { TASK, COMPLAINT_VISIT }
 
 @Composable
 private fun AgendaRow(
     title: String,
     detail: String,
-    badge: String
+    badge: String,
+    type: AgendaType
 ) {
-    Row(
+    val accent = if (type == AgendaType.TASK) Gold else MaterialTheme.colorScheme.primary
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
     ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Box(
             Modifier
-                .size(8.dp)
-                .background(Gold, CircleShape)
-        )
-        Spacer(Modifier.width(9.dp))
+                    .size(34.dp)
+                    .background(accent.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Glyph(
+                if (type == AgendaType.TASK) GlyphType.WORK else GlyphType.LIST,
+                accent,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+            Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             Text(
                 detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        StatusPill(badge, PillTone.GOLD)
+            Spacer(Modifier.width(8.dp))
+            StatusPill(
+                badge,
+                if (type == AgendaType.TASK) PillTone.GOLD else PillTone.BLUE
+            )
+        }
     }
 }
 

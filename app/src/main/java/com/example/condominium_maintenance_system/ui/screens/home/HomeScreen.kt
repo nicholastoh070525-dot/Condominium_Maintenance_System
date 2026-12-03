@@ -22,15 +22,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,16 +60,14 @@ import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementCard
+import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementDetailDialog
 import com.example.condominium_maintenance_system.ui.screens.common.BrandMark
 import com.example.condominium_maintenance_system.ui.theme.BlueBright
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.theme.Coral
-import com.example.condominium_maintenance_system.ui.theme.CoralPale
 import com.example.condominium_maintenance_system.ui.theme.Gold
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
 import com.example.condominium_maintenance_system.ui.theme.Purple
-import com.example.condominium_maintenance_system.ui.theme.PurplePale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,10 +81,14 @@ fun HomeScreen(
     onNavigate: (AppDestination) -> Unit,
     onOpenNotifications: () -> Unit,
     onAnnouncementRead: (CommunityAnnouncement) -> Unit,
+    onDeleteAnnouncement: (CommunityAnnouncement) -> Unit = {},
     onDrawerOpenChanged: (Boolean) -> Unit = {}
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    var selectedAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var announcementToDelete by remember { mutableStateOf<CommunityAnnouncement?>(null) }
+    val selectedAnnouncement = announcements.firstOrNull { it.id == selectedAnnouncementId }
     val navigate: (AppDestination) -> Unit = { destination ->
         scope.launch { drawerState.close() }
         onDrawerOpenChanged(false)
@@ -163,7 +173,11 @@ fun HomeScreen(
                     AnnouncementCard(
                         announcement = announcement,
                         management = role == UserRole.MANAGEMENT,
-                        onClick = { onAnnouncementRead(announcement) }
+                        showReadHint = false,
+                        onClick = {
+                            selectedAnnouncementId = announcement.id
+                            if (!announcement.read) onAnnouncementRead(announcement)
+                        }
                     )
                 }
             }
@@ -176,6 +190,45 @@ fun HomeScreen(
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
+    }
+
+    selectedAnnouncement?.let { announcement ->
+        AnnouncementDetailDialog(
+            announcement = announcement,
+            canDelete = role == UserRole.MANAGEMENT,
+            onDelete = {
+                selectedAnnouncementId = null
+                announcementToDelete = announcement
+            },
+            onDismiss = { selectedAnnouncementId = null }
+        )
+    }
+
+    announcementToDelete?.let { announcement ->
+        AlertDialog(
+            onDismissRequest = { announcementToDelete = null },
+            title = { Text("Delete announcement?") },
+            text = { Text("\"${announcement.title}\" will be removed for everyone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        announcementToDelete = null
+                        onDeleteAnnouncement(announcement)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { announcementToDelete = null }) {
+                    Text("Keep")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
     }
 }
 
@@ -522,7 +575,7 @@ private fun DrawerServiceRow(
             Box(
                 modifier = Modifier
                     .size(43.dp)
-                    .background(item.symbolBackground, RoundedCornerShape(14.dp)),
+                    .background(accentContainer(item.symbolColor), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -577,19 +630,18 @@ private data class ModuleItem(
     val detail: String,
     val symbol: String,
     val symbolColor: Color,
-    val symbolBackground: Color,
     val destination: AppDestination
 )
 
 private fun moduleItems(role: UserRole): List<ModuleItem> {
     val items = listOf(
-        ModuleItem("User profile", "Account, visitors and roles", "◎", Purple, PurplePale, AppDestination.ACCESS),
-        ModuleItem("Maintenance", "Requests · work · schedule", "✦", Color(0xFFA05D49), CoralPale, AppDestination.MAINTENANCE),
-        ModuleItem("Facility booking", "Availability · approvals", "▣", MaterialThemeColor.blue, BluePale, AppDestination.BOOKINGS),
-        ModuleItem("Lost & found", "Lost · found · claimed", "⌕", Color(0xFF8B6C32), GoldPale, AppDestination.LOST_FOUND),
-        ModuleItem("Announcements", "Community · notices", "◖", BlueDeep, BluePale, AppDestination.ANNOUNCEMENTS),
-        ModuleItem("Notifications", "Your complete activity", "◉", BlueBright, BluePale, AppDestination.NOTIFICATIONS),
-        ModuleItem("Setting", "Preferences and account", "⚙", Color(0xFF667085), Color(0xFFEDF2F9), AppDestination.SETTINGS)
+        ModuleItem("User profile", "Account, visitors and roles", "◎", Purple, AppDestination.ACCESS),
+        ModuleItem("Maintenance", "Requests · work · schedule", "✦", Color(0xFFA05D49), AppDestination.MAINTENANCE),
+        ModuleItem("Facility booking", "Availability · approvals", "▣", MaterialThemeColor.blue, AppDestination.BOOKINGS),
+        ModuleItem("Lost & found", "Lost · found · claimed", "⌕", Color(0xFF8B6C32), AppDestination.LOST_FOUND),
+        ModuleItem("Announcements", "Community · notices", "◖", BlueDeep, AppDestination.ANNOUNCEMENTS),
+        ModuleItem("Notifications", "Your complete activity", "◉", BlueBright, AppDestination.NOTIFICATIONS),
+        ModuleItem("Setting", "Preferences and account", "⚙", Color(0xFF667085), AppDestination.SETTINGS)
     )
     return items
 }

@@ -47,16 +47,13 @@ import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.scope
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.theme.BluePrimary
 import com.example.condominium_maintenance_system.ui.theme.Coral
-import com.example.condominium_maintenance_system.ui.theme.CoralPale
 import com.example.condominium_maintenance_system.ui.theme.Gold
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
 import com.example.condominium_maintenance_system.ui.theme.Purple
-import com.example.condominium_maintenance_system.ui.theme.PurplePale
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -321,14 +318,20 @@ private fun NotificationRow(
 
 private data class CategoryPalette(val foreground: Color, val background: Color)
 
-private fun palette(category: NotificationCategory): CategoryPalette = when (category) {
-    NotificationCategory.MAINTENANCE -> CategoryPalette(Coral, CoralPale)
-    NotificationCategory.PAYMENT -> CategoryPalette(Success, SuccessPale)
-    NotificationCategory.BOOKING, NotificationCategory.LOGIN ->
-        CategoryPalette(BluePrimary, BluePale)
-    NotificationCategory.LOST_FOUND -> CategoryPalette(Color(0xFF8B6C32), GoldPale)
-    NotificationCategory.VISITOR -> CategoryPalette(Purple, PurplePale)
-    NotificationCategory.ANNOUNCEMENT -> CategoryPalette(BlueDeep, BluePale)
+@Composable
+private fun palette(category: NotificationCategory): CategoryPalette {
+    val accent = when (category) {
+        NotificationCategory.MAINTENANCE -> Coral
+        NotificationCategory.PAYMENT -> Success
+        NotificationCategory.BOOKING, NotificationCategory.LOGIN -> BluePrimary
+        NotificationCategory.LOST_FOUND -> Color(0xFF8B6C32)
+        NotificationCategory.VISITOR -> Purple
+        NotificationCategory.ANNOUNCEMENT -> BlueDeep
+    }
+    return CategoryPalette(
+        foreground = accentContent(accent),
+        background = accentContainer(accent)
+    )
 }
 
 private fun relativeTime(raw: String): String {

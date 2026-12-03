@@ -1,6 +1,7 @@
 package com.example.condominium_maintenance_system.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,25 +47,25 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Coral
-import com.example.condominium_maintenance_system.ui.theme.CoralPale
 import com.example.condominium_maintenance_system.ui.theme.Gold
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
 import com.example.condominium_maintenance_system.ui.theme.Purple
-import com.example.condominium_maintenance_system.ui.theme.PurplePale
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import com.example.condominium_maintenance_system.R
 
 enum class GlyphType {
@@ -560,6 +566,118 @@ fun SectionTitle(
     }
 }
 
+@Composable
+fun CondoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 8,
+    maxLength: Int? = null,
+    supportingText: String? = null,
+    enabled: Boolean = true,
+    isError: Boolean = false
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isError -> MaterialTheme.colorScheme.error
+            focused -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+        },
+        label = "CondoTextFieldBorder"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (focused) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+        },
+        label = "CondoTextFieldBackground"
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isError) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (maxLength != null) {
+                Text(
+                    "${value.length}/$maxLength",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (value.length >= maxLength) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = { updated ->
+                if (enabled && (maxLength == null || updated.length <= maxLength)) {
+                    onValueChange(updated)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            interactionSource = interactionSource,
+            textStyle = MaterialTheme.typography.bodyLarge.merge(
+                TextStyle(
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (singleLine) 54.dp else 112.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(containerColor)
+                        .border(1.5.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 15.dp, vertical = 13.dp)
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+        if (!supportingText.isNullOrBlank()) {
+            Spacer(Modifier.height(5.dp))
+            Text(
+                supportingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isError) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 enum class PillTone {
     BLUE,
     GOLD,
@@ -570,13 +688,15 @@ enum class PillTone {
 
 @Composable
 fun StatusPill(text: String, tone: PillTone = PillTone.GOLD) {
-    val (foreground, background) = when (tone) {
-        PillTone.BLUE -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
-        PillTone.GOLD -> Color(0xFF8B591C) to GoldPale
-        PillTone.CORAL -> Color(0xFF985442) to CoralPale
-        PillTone.PURPLE -> Color(0xFF635992) to PurplePale
-        PillTone.GREEN -> Success to SuccessPale
+    val accent = when (tone) {
+        PillTone.BLUE -> MaterialTheme.colorScheme.primary
+        PillTone.GOLD -> Gold
+        PillTone.CORAL -> Coral
+        PillTone.PURPLE -> Purple
+        PillTone.GREEN -> Success
     }
+    val foreground = accentContent(accent)
+    val background = accentContainer(accent)
     Surface(shape = CircleShape, color = background) {
         Text(
             text = text,
@@ -669,22 +789,29 @@ fun ModuleCard(
 fun Avatar(
     initials: String,
     modifier: Modifier = Modifier,
-    background: Color = GoldPale,
-    foreground: Color = Color(0xFF6A4B39)
+    background: Color? = null,
+    foreground: Color? = null
 ) {
+    val avatarBackground = background ?: accentContainer(Gold)
+    val avatarForeground = foreground ?: accentContent(Gold)
     Box(
         modifier = modifier
             .size(48.dp)
             .background(
                 brush = Brush.linearGradient(
-                    listOf(background.copy(alpha = 0.82f), background)
+                    listOf(avatarBackground.copy(alpha = 0.82f), avatarBackground)
                 ),
                 shape = RoundedCornerShape(17.dp)
             )
             .border(2.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(17.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Text(initials, color = foreground, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(
+            initials,
+            color = avatarForeground,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
