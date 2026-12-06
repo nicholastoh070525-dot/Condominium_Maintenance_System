@@ -127,6 +127,7 @@ fun CondoTrackApp(
             onRegister = authViewModel::beginRegistration,
             onVerifyRegistration = authViewModel::verifyRegistration,
             onResendRegistration = authViewModel::resendRegistrationCode,
+            onReturnToRegistration = authViewModel::returnToRegistrationScreen,
             onRequestPasswordReset = authViewModel::requestPasswordReset,
             onVerifyRecovery = authViewModel::verifyRecoveryCode,
             onResendRecovery = authViewModel::resendRecoveryCode,

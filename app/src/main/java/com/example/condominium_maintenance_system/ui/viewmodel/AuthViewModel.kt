@@ -7,6 +7,7 @@ import com.example.condominium_maintenance_system.data.local.AuthSessionStore
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
+import com.example.condominium_maintenance_system.data.repository.RegistrationStartResult
 import com.example.condominium_maintenance_system.ui.RegistrationDraft
 import com.example.condominium_maintenance_system.ui.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,11 +36,28 @@ data class AuthUiState(
     val busy: Boolean = false,
     val profile: UserProfile? = null,
     val pendingSignup: RegistrationDraft? = null,
+    val registrationDraft: RegistrationDraft? = null,
     val recoveryEmail: String? = null,
     val recoveryVerified: Boolean = false,
     val passwordUpdated: Boolean = false,
     val error: String? = null,
     val message: String? = null
+)
+
+internal fun AuthUiState.returnToRegistrationForm(): AuthUiState = copy(
+    pendingSignup = null,
+    registrationDraft = pendingSignup ?: registrationDraft,
+    busy = false,
+    error = null,
+    message = null
+)
+
+internal fun AuthUiState.clearRegistrationFlow(): AuthUiState = copy(
+    pendingSignup = null,
+    registrationDraft = null,
+    busy = false,
+    error = null,
+    message = null
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,21 +89,32 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun beginRegistration(draft: RegistrationDraft) {
-        execute("Creating your account…") {
+        execute("Preparing email verification…") {
             profileRepository.getProfileByEmail(draft.email)?.let { existing ->
                 error(
                     "This email is already registered as ${existing.role.displayName}. " +
                         "Sign in or use Forgot Password instead."
                 )
             }
-            authRepository.startRegistration(draft.email, draft.password).getOrThrow()
+            val registration = authRepository
+                .startRegistration(draft.email, draft.password)
+                .getOrThrow()
+            if (registration == RegistrationStartResult.ALREADY_PENDING) {
+                authRepository.resendRegistrationOtp(draft.email).getOrThrow()
+            }
             _state.update {
                 it.copy(
                     pendingSignup = draft,
+                    registrationDraft = draft,
                     loading = false,
                     busy = false,
                     error = null,
-                    message = "Verification request accepted. Check ${draft.email} Inbox and Spam for the six-digit code."
+                    message = if (registration == RegistrationStartResult.ALREADY_PENDING) {
+                        "This email is awaiting verification. A new six-digit code was sent to " +
+                            "${draft.email}. Check Inbox and Spam."
+                    } else {
+                        "Verification request accepted. Check ${draft.email} Inbox and Spam for the six-digit code."
+                    }
                 )
             }
         }
@@ -102,6 +131,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     profile = profile,
                     pendingSignup = null,
+                    registrationDraft = null,
                     loading = false,
                     busy = false,
                     message = "Email verified. Your account is active."
@@ -121,6 +151,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+
+    fun returnToRegistrationScreen() {
+        _state.update(AuthUiState::returnToRegistrationForm)
     }
 
     fun requestPasswordReset(email: String) {
@@ -202,14 +236,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelPendingFlow() {
         val recoverySessionActive = _state.value.recoveryVerified
         _state.update {
-            it.copy(
-                pendingSignup = null,
+            it.clearRegistrationFlow().copy(
                 recoveryEmail = null,
                 recoveryVerified = false,
                 passwordUpdated = false,
-                busy = false,
-                error = null,
-                message = null
             )
         }
         if (recoverySessionActive) {

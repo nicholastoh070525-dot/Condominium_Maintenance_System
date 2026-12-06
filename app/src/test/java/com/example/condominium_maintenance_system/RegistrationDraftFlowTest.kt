@@ -1,0 +1,45 @@
+package com.example.condominium_maintenance_system
+
+import com.example.condominium_maintenance_system.ui.RegistrationDraft
+import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
+import com.example.condominium_maintenance_system.ui.viewmodel.clearRegistrationFlow
+import com.example.condominium_maintenance_system.ui.viewmodel.returnToRegistrationForm
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RegistrationDraftFlowTest {
+    private val draft = RegistrationDraft(
+        fullName = "Nicholas Toh Jia Shern",
+        email = "nicholas@example.com",
+        phone = "+60 10 866 1002",
+        password = "Condo1234",
+        role = UserRole.RESIDENT,
+        block = "B",
+        floor = 12,
+        room = 14
+    )
+
+    @Test
+    fun returningFromOtpPreservesRegistrationDraft() {
+        val returned = AuthUiState(
+            loading = false,
+            pendingSignup = draft
+        ).returnToRegistrationForm()
+
+        assertNull(returned.pendingSignup)
+        assertEquals(draft, returned.registrationDraft)
+    }
+
+    @Test
+    fun returningToSignInClearsRegistrationDraft() {
+        val cleared = AuthUiState(
+            loading = false,
+            registrationDraft = draft
+        ).clearRegistrationFlow()
+
+        assertNull(cleared.pendingSignup)
+        assertNull(cleared.registrationDraft)
+    }
+}

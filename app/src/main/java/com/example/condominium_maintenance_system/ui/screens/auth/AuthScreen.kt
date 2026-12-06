@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.EmailRules
+import com.example.condominium_maintenance_system.data.model.FullNameRules
 import com.example.condominium_maintenance_system.data.model.PasswordRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.ui.RegistrationDraft
@@ -80,6 +81,7 @@ fun AuthScreen(
     onRegister: (RegistrationDraft) -> Unit,
     onVerifyRegistration: (String) -> Unit,
     onResendRegistration: () -> Unit,
+    onReturnToRegistration: () -> Unit,
     onRequestPasswordReset: (String) -> Unit,
     onVerifyRecovery: (String) -> Unit,
     onResendRecovery: () -> Unit,
@@ -162,7 +164,7 @@ fun AuthScreen(
                         busy = state.busy,
                         onSignIn = onSignIn,
                         onRegister = {
-                            onClearFeedback()
+                            onCancelFlow()
                             page = AuthPage.REGISTER
                         },
                         onForgot = {
@@ -173,8 +175,9 @@ fun AuthScreen(
 
                     AuthPage.REGISTER -> RegistrationPage(
                         busy = state.busy,
+                        initialDraft = state.registrationDraft,
                         onBack = {
-                            onClearFeedback()
+                            onCancelFlow()
                             page = AuthPage.LOGIN
                         },
                         onRegister = onRegister
@@ -186,7 +189,7 @@ fun AuthScreen(
                         onVerify = onVerifyRegistration,
                         onResend = onResendRegistration,
                         onBack = {
-                            onCancelFlow()
+                            onReturnToRegistration()
                             page = AuthPage.REGISTER
                         }
                     )
@@ -267,19 +270,24 @@ private fun LoginPage(
 @Composable
 private fun RegistrationPage(
     busy: Boolean,
+    initialDraft: RegistrationDraft?,
     onBack: () -> Unit,
     onRegister: (RegistrationDraft) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(UserRole.RESIDENT) }
-    var block by remember { mutableStateOf("A") }
-    var floor by remember { mutableIntStateOf(11) }
-    var room by remember { mutableIntStateOf(1) }
+    val restoredPhone = PhoneRules.inputDigits(initialDraft?.phone.orEmpty()).removePrefix("60")
+    var name by remember(initialDraft) { mutableStateOf(initialDraft?.fullName.orEmpty()) }
+    var email by remember(initialDraft) { mutableStateOf(initialDraft?.email.orEmpty()) }
+    var phone by remember(initialDraft) { mutableStateOf(restoredPhone) }
+    var password by remember(initialDraft) { mutableStateOf(initialDraft?.password.orEmpty()) }
+    var confirmPassword by remember(initialDraft) { mutableStateOf(initialDraft?.password.orEmpty()) }
+    var role by remember(initialDraft) { mutableStateOf(initialDraft?.role ?: UserRole.RESIDENT) }
+    var block by remember(initialDraft) { mutableStateOf(initialDraft?.block ?: "A") }
+    var floor by remember(initialDraft) { mutableIntStateOf(initialDraft?.floor ?: 11) }
+    var room by remember(initialDraft) { mutableIntStateOf(initialDraft?.room ?: 1) }
     var validation by remember { mutableStateOf<String?>(null) }
+    val nameError = name
+        .takeIf { it.isNotBlank() }
+        ?.let(FullNameRules::validationMessage)
 
     CondoCard {
         Text("Register", style = MaterialTheme.typography.headlineMedium)
@@ -289,7 +297,17 @@ private fun RegistrationPage(
             RoleChoice(UserRole.MANAGEMENT, role, { role = it }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
-        AuthField("Full name", name, { name = it })
+        AuthField(
+            label = "Full name",
+            value = name,
+            onValueChange = {
+                name = it
+                validation = null
+            },
+            isError = nameError != null,
+            supportingText = nameError,
+            autoCorrectEnabled = false
+        )
         Spacer(Modifier.height(9.dp))
         AuthField("Email", email, { email = it }, KeyboardType.Email)
         Spacer(Modifier.height(9.dp))
@@ -341,6 +359,7 @@ private fun RegistrationPage(
         AuthPrimaryButton("Create account", busy) {
             validation = when {
                 name.isBlank() -> "Enter your full name."
+                nameError != null -> nameError
                 EmailRules.validationMessage(email) != null -> EmailRules.validationMessage(email)
                 phone.isBlank() -> "Enter your phone number."
                 PhoneRules.validationMessage(phone) != null -> PhoneRules.validationMessage(phone)
@@ -551,7 +570,10 @@ private fun AuthField(
     onValueChange: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
     prefix: String? = null,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    autoCorrectEnabled: Boolean? = null
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -568,7 +590,12 @@ private fun AuthField(
         label = { Text(label) },
         prefix = prefix?.let { { Text(it) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
+        isError = isError,
+        supportingText = supportingText?.let { text -> { Text(text) } },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
+            autoCorrectEnabled = autoCorrectEnabled
+        ),
         visualTransformation = if (isPassword && !passwordVisible) {
             PasswordVisualTransformation(mask = '*')
         } else {

@@ -92,6 +92,7 @@ fun AuthPreview() {
             onRegister = {},
             onVerifyRegistration = {},
             onResendRegistration = {},
+            onReturnToRegistration = {},
             onRequestPasswordReset = {},
             onVerifyRecovery = {},
             onResendRecovery = {},

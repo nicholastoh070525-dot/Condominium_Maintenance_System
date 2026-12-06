@@ -1,10 +1,17 @@
 package com.example.condominium_maintenance_system.data.repository
 
+import com.example.condominium_maintenance_system.data.model.RegistrationRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.OtpVerifyResult
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+
+enum class RegistrationStartResult {
+    VERIFICATION_SENT,
+    ALREADY_PENDING
+}
 
 class AuthRepository {
     private val auth
@@ -17,10 +24,26 @@ class AuthRepository {
         }
     }
 
-    suspend fun startRegistration(email: String, password: String): Result<Unit> = runCatching {
-        auth.signUpWith(Email) {
-            this.email = email.trim().lowercase()
-            this.password = password
+    suspend fun startRegistration(
+        email: String,
+        password: String
+    ): Result<RegistrationStartResult> = runCatching {
+        try {
+            val user = auth.signUpWith(Email) {
+                this.email = email.trim().lowercase()
+                this.password = password
+            }
+            if (user?.identities?.isEmpty() == true) {
+                RegistrationStartResult.ALREADY_PENDING
+            } else {
+                RegistrationStartResult.VERIFICATION_SENT
+            }
+        } catch (error: RestException) {
+            if (RegistrationRules.isExistingAuthAccount(error.error, error.description)) {
+                RegistrationStartResult.ALREADY_PENDING
+            } else {
+                throw error
+            }
         }
     }
 
