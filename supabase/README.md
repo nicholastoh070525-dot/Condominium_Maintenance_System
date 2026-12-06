@@ -6,6 +6,10 @@
 > `condotrack_notifications`, `condotrack_device_tokens`,
 > `condotrack_announcements`, and `condotrack_announcement_reads`.
 > See `docs/FIREBASE_PUSH_SETUP.md` for real Firebase Cloud Messaging setup.
+>
+> Run `migrations/202612060001_storage_photo_policies.sql` once so authenticated
+> users can upload, replace and delete their own CondoTrack profile photos and
+> maintenance photos without receiving a storage RLS error.
 
 The CondoTrack app performs visitor approval, pass completion, and simulated payment updates directly from the Android app. SQL functions and triggers are not required.
 
