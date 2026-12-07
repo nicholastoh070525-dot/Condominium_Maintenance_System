@@ -441,6 +441,15 @@ private fun AuthenticatedCondoTrack(
                     announcements = notificationState.announcements,
                     unreadCount = notificationState.unreadCount,
                     loading = notificationState.loading,
+                    maintenanceRequests = maintenanceState.requests,
+                    maintenanceTasks = maintenanceState.tasks,
+                    bookings = bookingState.bookings,
+                    pendingVisitorCount = visitorState.requests.count {
+                        it.status.equals("Pending", ignoreCase = true)
+                    },
+                    unpaidBillCount = billingState.bills.count {
+                        it.status.equals("UNPAID", ignoreCase = true)
+                    },
                     notificationsEnabled = notificationsEnabled,
                     onNavigate = ::navigate,
                     onOpenNotifications = {
