@@ -13,7 +13,7 @@ class RegistrationDraftFlowTest {
     private val draft = RegistrationDraft(
         fullName = "Nicholas Toh Jia Shern",
         email = "nicholas@example.com",
-        phone = "+60 10 866 1002",
+        phone = "108661002",
         password = "Condo1234",
         role = UserRole.RESIDENT,
         block = "B",

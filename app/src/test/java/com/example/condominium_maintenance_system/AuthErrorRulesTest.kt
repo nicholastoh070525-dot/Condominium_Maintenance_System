@@ -8,6 +8,14 @@ import org.junit.Test
 
 class AuthErrorRulesTest {
     @Test
+    fun otpExpiredErrorNeverAppearsInUi() {
+        assertEquals(
+            "Wrong verification code.",
+            IllegalStateException("otp_expired").userMessage("Something went wrong.")
+        )
+    }
+
+    @Test
     fun dnsFailureShowsNoNetworkConnectionMessage() {
         val error = UnknownHostException(
             "Unable to resolve host \"oprxmjrjehzojfodmsmh.supabase.co\": " +

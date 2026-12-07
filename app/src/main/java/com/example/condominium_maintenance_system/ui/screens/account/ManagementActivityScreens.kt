@@ -238,7 +238,7 @@ fun ApprovedOutcomesScreen(
 private fun UserDirectoryRow(profile: UserProfile) {
     CondoCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(initials = profile.avatarKey)
+            Avatar(initials = profile.avatarKey, avatarUrl = profile.avatarUrl)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(profile.fullName, style = MaterialTheme.typography.labelLarge)

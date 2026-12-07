@@ -822,6 +822,7 @@ private fun HomeOverviewHero(
                 }
                 Avatar(
                     initials = profile.avatarKey,
+                    avatarUrl = profile.avatarUrl,
                     modifier = Modifier.size(50.dp),
                     background = Color.White.copy(alpha = 0.15f),
                     foreground = Color.White
@@ -949,6 +950,7 @@ private fun CondoTrackDrawer(
                 ) {
                     Avatar(
                         initials = profile.avatarKey,
+                        avatarUrl = profile.avatarUrl,
                         background = Color.White.copy(alpha = 0.16f),
                         foreground = Color.White
                     )

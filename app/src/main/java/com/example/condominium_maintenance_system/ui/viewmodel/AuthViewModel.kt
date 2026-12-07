@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.local.AuthSessionStore
+import com.example.condominium_maintenance_system.data.model.RegistrationRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
 import com.example.condominium_maintenance_system.data.repository.RegistrationStartResult
 import com.example.condominium_maintenance_system.ui.RegistrationDraft
 import com.example.condominium_maintenance_system.ui.UserProfile
+import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +39,7 @@ data class AuthUiState(
     val profile: UserProfile? = null,
     val pendingSignup: RegistrationDraft? = null,
     val registrationDraft: RegistrationDraft? = null,
+    val registrationResendVersion: Int = 0,
     val recoveryEmail: String? = null,
     val recoveryVerified: Boolean = false,
     val passwordUpdated: Boolean = false,
@@ -47,6 +50,7 @@ data class AuthUiState(
 internal fun AuthUiState.returnToRegistrationForm(): AuthUiState = copy(
     pendingSignup = null,
     registrationDraft = pendingSignup ?: registrationDraft,
+    registrationResendVersion = 0,
     busy = false,
     error = null,
     message = null
@@ -55,6 +59,7 @@ internal fun AuthUiState.returnToRegistrationForm(): AuthUiState = copy(
 internal fun AuthUiState.clearRegistrationFlow(): AuthUiState = copy(
     pendingSignup = null,
     registrationDraft = null,
+    registrationResendVersion = 0,
     busy = false,
     error = null,
     message = null
@@ -106,6 +111,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     pendingSignup = draft,
                     registrationDraft = draft,
+                    registrationResendVersion = 0,
                     loading = false,
                     busy = false,
                     error = null,
@@ -123,7 +129,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun verifyRegistration(code: String) {
         val draft = _state.value.pendingSignup ?: return
         execute("Verifying code…") {
-            authRepository.verifyRegistrationOtp(draft.email, code).getOrThrow()
+            val verification = authRepository.verifyRegistrationOtp(draft.email, code)
+            if (verification.isFailure) {
+                val cause = verification.exceptionOrNull()
+                    ?: error("Verification failed.")
+                val rest = cause as? RestException
+                val mapped = RegistrationRules.verificationErrorMessage(
+                    error = rest?.error ?: cause.message,
+                    description = rest?.description ?: cause.cause?.message,
+                    codeResent = _state.value.registrationResendVersion > 0
+                )
+                error(mapped ?: cause.message ?: "Verification failed.")
+            }
             val userId = authRepository.currentUserId() ?: error("Verified account could not be loaded.")
             val profile = profileRepository.createProfile(userId, draft)
             sessionStore.save(profile)
@@ -132,6 +149,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     profile = profile,
                     pendingSignup = null,
                     registrationDraft = null,
+                    registrationResendVersion = 0,
                     loading = false,
                     busy = false,
                     message = "Email verified. Your account is active."
@@ -147,6 +165,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _state.update {
                 it.copy(
                     busy = false,
+                    registrationResendVersion = it.registrationResendVersion + 1,
                     message = "A new verification request was submitted. Check Inbox and Spam."
                 )
             }
@@ -393,6 +412,11 @@ internal fun Throwable.userMessage(fallback: String): String {
 
         "email not confirmed" in normalized ->
             "Verify your email code before signing in."
+
+        "otp_expired" in normalized ||
+            "token has expired" in normalized ||
+            "invalid otp" in normalized ->
+            "Wrong verification code."
 
         "user already registered" in normalized ->
             "An account with this email already exists. Sign in or reset your password."

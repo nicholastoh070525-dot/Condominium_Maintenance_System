@@ -12,4 +12,24 @@ object RegistrationRules {
             "user already registered" in message ||
             ("already registered" in message && "email" in message)
     }
+
+    fun verificationErrorMessage(
+        error: String?,
+        description: String?,
+        codeResent: Boolean
+    ): String? {
+        val message = listOfNotNull(error, description)
+            .joinToString(" ")
+            .lowercase(Locale.US)
+        val invalidCode = "otp_expired" in message ||
+            "token has expired" in message ||
+            "invalid token" in message ||
+            "invalid otp" in message ||
+            ("verification code" in message && "invalid" in message)
+        return when {
+            !invalidCode -> null
+            codeResent -> "Please fill in the new verification code."
+            else -> "Wrong verification code."
+        }
+    }
 }

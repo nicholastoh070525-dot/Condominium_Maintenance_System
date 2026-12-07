@@ -52,12 +52,61 @@ class ProfileRulesTest {
             "234567890",
             "12345678",
             "11234567890",
-            "10a8661002"
+            "10a8661002",
+            "10-8661002",
+            "+60108661002",
+            "(10)8661002"
         ).forEach { phone ->
             assertEquals(
                 "Enter 9 or 10 digits after +60, starting with 1.",
                 PhoneRules.validationMessage(phone)
             )
         }
+    }
+
+    @Test
+    fun phonePrefixValidationShowsImmediateStartErrorOnlyWhenInvalid() {
+        assertNull(PhoneRules.typingValidationMessage(""))
+        assertNull(PhoneRules.typingValidationMessage("1"))
+        assertNull(PhoneRules.typingValidationMessage("10866"))
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.typingValidationMessage("2")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.typingValidationMessage("a")
+        )
+        assertEquals(
+            "Enter 9 or 10 digits after +60, starting with 1.",
+            PhoneRules.typingValidationMessage("10a")
+        )
+    }
+
+    @Test
+    fun phoneLengthValidationWaitsForFullValidation() {
+        assertEquals(
+            "Enter 9 or 10 digits after +60, starting with 1.",
+            PhoneRules.validationMessage("1")
+        )
+    }
+
+    @Test
+    fun phoneInputCannotContainMoreThanFifteenCharacters() {
+        assertEquals("123456789012345", PhoneRules.limitInput("1234567890123456"))
+        assertEquals(
+            "12a345678901234",
+            PhoneRules.limitInput("12a3456789012345")
+        )
+    }
+
+    @Test
+    fun phoneLengthErrorShowsImmediatelyAfterTenDigits() {
+        assertNull(PhoneRules.typingValidationMessage("123456789"))
+        assertNull(PhoneRules.typingValidationMessage("1234567890"))
+        assertEquals(
+            "Enter 9 or 10 digits after +60, starting with 1.",
+            PhoneRules.typingValidationMessage("12345678901")
+        )
     }
 }

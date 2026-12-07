@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +53,7 @@ import com.example.condominium_maintenance_system.data.model.EmailRules
 import com.example.condominium_maintenance_system.data.model.FullNameRules
 import com.example.condominium_maintenance_system.data.model.PasswordRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
+import com.example.condominium_maintenance_system.data.model.VerificationCodeRules
 import com.example.condominium_maintenance_system.ui.RegistrationDraft
 import com.example.condominium_maintenance_system.ui.UserRole
 import com.example.condominium_maintenance_system.ui.components.CondoCard
@@ -186,6 +188,7 @@ fun AuthScreen(
                     AuthPage.REGISTER_OTP -> OtpPage(
                         email = state.pendingSignup?.email.orEmpty(),
                         busy = state.busy,
+                        resendVersion = state.registrationResendVersion,
                         onVerify = onVerifyRegistration,
                         onResend = onResendRegistration,
                         onBack = {
@@ -285,9 +288,16 @@ private fun RegistrationPage(
     var floor by remember(initialDraft) { mutableIntStateOf(initialDraft?.floor ?: 11) }
     var room by remember(initialDraft) { mutableIntStateOf(initialDraft?.room ?: 1) }
     var validation by remember { mutableStateOf<String?>(null) }
+    var phoneBlurred by remember { mutableStateOf(false) }
     val nameError = name
         .takeIf { it.isNotBlank() }
         ?.let(FullNameRules::validationMessage)
+    val phoneTypingError = phone
+        .let(PhoneRules::typingValidationMessage)
+    val phoneValidationError = phone
+        .takeIf { it.isNotBlank() }
+        ?.let(PhoneRules::validationMessage)
+    val phoneError = phoneTypingError ?: phoneValidationError.takeIf { phoneBlurred }
 
     CondoCard {
         Text("Register", style = MaterialTheme.typography.headlineMedium)
@@ -314,9 +324,16 @@ private fun RegistrationPage(
         AuthField(
             label = "Phone number",
             value = phone,
-            onValueChange = { phone = PhoneRules.inputDigits(it) },
-            keyboardType = KeyboardType.Number,
-            prefix = "+60 "
+            onValueChange = {
+                phone = PhoneRules.limitInput(it)
+                validation = null
+            },
+            prefix = "+60 ",
+            isError = phoneError != null,
+            supportingText = phoneError,
+            onFocusChanged = { focused ->
+                phoneBlurred = !focused && phone.isNotBlank()
+            }
         )
         if (role == UserRole.RESIDENT) {
             Spacer(Modifier.height(14.dp))
@@ -351,7 +368,7 @@ private fun RegistrationPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        validation?.let {
+        validation?.takeIf { it != phoneError }?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
@@ -362,7 +379,7 @@ private fun RegistrationPage(
                 nameError != null -> nameError
                 EmailRules.validationMessage(email) != null -> EmailRules.validationMessage(email)
                 phone.isBlank() -> "Enter your phone number."
-                PhoneRules.validationMessage(phone) != null -> PhoneRules.validationMessage(phone)
+                phoneValidationError != null -> phoneTypingError ?: phoneValidationError
                 PasswordRules.validationMessage(password) != null ->
                     PasswordRules.validationMessage(password)
                 password != confirmPassword -> "Passwords do not match."
@@ -373,7 +390,7 @@ private fun RegistrationPage(
                     RegistrationDraft(
                         fullName = name,
                         email = email,
-                        phone = PhoneRules.normalize(phone),
+                        phone = phone,
                         password = password,
                         role = role,
                         block = block.takeIf { role == UserRole.RESIDENT },
@@ -393,12 +410,17 @@ private fun RegistrationPage(
 private fun OtpPage(
     email: String,
     busy: Boolean,
+    resendVersion: Int = 0,
     onVerify: (String) -> Unit,
     onResend: () -> Unit,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
     var seconds by remember { mutableIntStateOf(OTP_RESEND_COOLDOWN_SECONDS) }
+
+    LaunchedEffect(resendVersion) {
+        if (resendVersion > 0) code = ""
+    }
 
     LaunchedEffect(email, seconds) {
         if (seconds > 0) {
@@ -422,17 +444,27 @@ private fun OtpPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(18.dp))
+        val codeError = VerificationCodeRules.validationMessage(code)
         OutlinedTextField(
             value = code,
-            onValueChange = { code = it.filter(Char::isDigit).take(6) },
+            onValueChange = { code = VerificationCodeRules.limitInput(it) },
             label = { Text("Verification code") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            isError = codeError != null,
+            supportingText = codeError?.let { message -> { Text(message) } },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                autoCorrectEnabled = false
+            ),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(15.dp)
         )
         Spacer(Modifier.height(16.dp))
-        AuthPrimaryButton("Verify code", busy, code.length == 6) { onVerify(code) }
+        AuthPrimaryButton(
+            "Verify code",
+            busy,
+            VerificationCodeRules.isComplete(code)
+        ) { onVerify(code) }
         TextButton(
             onClick = {
                 if (seconds == 0) {
@@ -573,7 +605,8 @@ private fun AuthField(
     isPassword: Boolean = false,
     isError: Boolean = false,
     supportingText: String? = null,
-    autoCorrectEnabled: Boolean? = null
+    autoCorrectEnabled: Boolean? = null,
+    onFocusChanged: (Boolean) -> Unit = {}
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -624,7 +657,9 @@ private fun AuthField(
         } else {
             null
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { onFocusChanged(it.isFocused) },
         shape = RoundedCornerShape(15.dp)
     )
 }

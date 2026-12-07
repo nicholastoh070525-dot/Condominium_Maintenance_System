@@ -5,10 +5,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.example.condominium_maintenance_system.data.model.AvatarPresetRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.data.model.UnitSelection
@@ -68,6 +71,7 @@ import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
 import com.example.condominium_maintenance_system.ui.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.Avatar
+import com.example.condominium_maintenance_system.ui.components.AvatarPresetOptions
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
@@ -78,6 +82,8 @@ import com.example.condominium_maintenance_system.ui.components.MetricCard
 import com.example.condominium_maintenance_system.ui.components.PillTone
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
+import com.example.condominium_maintenance_system.ui.components.avatarPhotoFromStorage
+import com.example.condominium_maintenance_system.ui.components.avatarPresetFromStorage
 import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.BluePrimary
@@ -731,64 +737,90 @@ fun EditProfileScreen(
             }
             item {
                 CondoCard {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     ProfileAvatar(
                         profile = profile.copy(avatarKey = avatarKey, avatarUrl = avatarUrl),
                         size = 68.dp
                     )
-                    Column {
-                        Text("Profile avatar", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            "Choose a preset or upload a photo.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextButton(
-                            onClick = {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }
-                        ) {
-                            Text("Upload photo")
+                    Spacer(Modifier.height(9.dp))
+                    Text("Profile avatar", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        "Choose a preset or upload a photo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(
+                        onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
+                    ) {
+                        Text("Upload photo")
                     }
                 }
                 }
             }
             item {
                 CondoCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    avatarAccents.forEach { (key, accent) ->
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .clickable {
-                                    avatarKey = key
-                                    avatarUrl = null
-                                },
-                            shape = RoundedCornerShape(13.dp),
-                            color = accentContainer(accent),
-                            border = if (avatarKey == key && avatarUrl == null) {
-                                androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                            } else null
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    key,
-                                    color = accentContent(accent),
-                                    fontWeight = FontWeight.Bold
-                                )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Choose an avatar", style = MaterialTheme.typography.labelLarge)
+                        AvatarPresetOptions.chunked(3).forEach { presetRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                presetRow.forEach { preset ->
+                                    val selected = AvatarPresetRules.keyFromStorage(avatarUrl) ==
+                                        preset.key
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clickable {
+                                                avatarUrl = AvatarPresetRules.storageValue(preset.key)
+                                            },
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.24f
+                                        ),
+                                        border = if (selected) {
+                                            androidx.compose.foundation.BorderStroke(
+                                                2.dp,
+                                                MaterialTheme.colorScheme.primary
+                                            )
+                                        } else null
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Image(
+                                                painter = androidx.compose.ui.res.painterResource(
+                                                    preset.resourceId
+                                                ),
+                                                contentDescription = "${preset.label} avatar",
+                                                contentScale = ContentScale.Crop,
+                                                alignment = Alignment.Center,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(3 - presetRow.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
+                        TextButton(
+                            onClick = { avatarUrl = null },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Use name initials")
+                        }
                     }
-                }
                 }
             }
             item {
@@ -958,27 +990,36 @@ private fun ProfileAvatar(profile: UserProfile?, size: Dp) {
     val accent = avatarAccents[profile?.avatarKey] ?: Color(0xFFB9824E)
     val background = accentContainer(accent)
     val foreground = accentContent(accent)
+    val preset = avatarPresetFromStorage(profile?.avatarUrl)
+    val photoUrl = avatarPhotoFromStorage(profile?.avatarUrl)
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.32f))
+            .clip(CircleShape)
             .background(background)
             .border(
                 2.dp,
                 MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(size * 0.32f)
+                CircleShape
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (!profile?.avatarUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = profile?.avatarUrl,
-                contentDescription = "Profile avatar",
+        when {
+            preset != null -> Image(
+                painter = androidx.compose.ui.res.painterResource(preset.resourceId),
+                contentDescription = preset.label,
                 contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
-            Text(
+            !photoUrl.isNullOrBlank() -> AsyncImage(
+                model = photoUrl,
+                contentDescription = "Profile avatar",
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> Text(
                 profile?.avatarKey ?: "CT",
                 color = foreground,
                 style = if (size >= 60.dp) {

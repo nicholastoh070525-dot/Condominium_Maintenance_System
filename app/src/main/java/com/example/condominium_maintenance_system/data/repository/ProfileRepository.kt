@@ -36,8 +36,8 @@ class ProfileRepository {
     }
 
     suspend fun createProfile(userId: String, draft: RegistrationDraft): UserProfile {
+        PhoneRules.validationMessage(draft.phone)?.let(::error)
         val normalizedPhone = PhoneRules.normalize(draft.phone)
-        PhoneRules.validationMessage(normalizedPhone)?.let(::error)
         val unit = if (draft.role == UserRole.RESIDENT) {
             draft.block?.let { block ->
                 draft.floor?.let { floor ->
@@ -105,7 +105,7 @@ class ProfileRepository {
     ): UserProfile {
         val normalizedPhone = PhoneRules.normalize(phone)
         if (enforcePhoneValidation) {
-            PhoneRules.validationMessage(normalizedPhone)?.let(::error)
+            PhoneRules.validationMessage(phone)?.let(::error)
         }
         val current = getProfile(userId) ?: error("Profile not found.")
         val selectedUnit = if (unitBlock != null || unitFloor != null || unitRoom != null) {

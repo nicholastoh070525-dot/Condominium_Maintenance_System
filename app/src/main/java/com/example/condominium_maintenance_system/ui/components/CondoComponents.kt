@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Gold
@@ -67,6 +71,7 @@ import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import com.example.condominium_maintenance_system.ui.theme.accentContent
 import com.example.condominium_maintenance_system.R
+import coil3.compose.AsyncImage
 
 enum class GlyphType {
     HOME,
@@ -807,28 +812,48 @@ fun Avatar(
     initials: String,
     modifier: Modifier = Modifier,
     background: Color? = null,
-    foreground: Color? = null
+    foreground: Color? = null,
+    avatarUrl: String? = null
 ) {
     val avatarBackground = background ?: accentContainer(Gold)
     val avatarForeground = foreground ?: accentContent(Gold)
+    val preset = avatarPresetFromStorage(avatarUrl)
+    val photoUrl = avatarPhotoFromStorage(avatarUrl)
     Box(
         modifier = modifier
             .size(48.dp)
+            .clip(CircleShape)
             .background(
                 brush = Brush.linearGradient(
                     listOf(avatarBackground.copy(alpha = 0.82f), avatarBackground)
                 ),
-                shape = RoundedCornerShape(17.dp)
+                shape = CircleShape
             )
-            .border(2.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(17.dp)),
+            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            initials,
-            color = avatarForeground,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
-        )
+        when {
+            preset != null -> Image(
+                painter = painterResource(preset.resourceId),
+                contentDescription = preset.label,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+            !photoUrl.isNullOrBlank() -> AsyncImage(
+                model = photoUrl,
+                contentDescription = "Profile photo",
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> Text(
+                initials,
+                color = avatarForeground,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
