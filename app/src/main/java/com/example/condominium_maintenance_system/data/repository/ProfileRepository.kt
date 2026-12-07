@@ -13,6 +13,7 @@ import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
+import java.util.UUID
 
 class ProfileRepository {
     private val client
@@ -156,10 +157,14 @@ class ProfileRepository {
     suspend fun uploadAvatar(userId: String, uri: Uri, resolver: android.content.ContentResolver): String {
         val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Unable to read the selected image.")
-        val extension = resolver.getType(uri)?.substringAfterLast('/') ?: "jpg"
-        val path = "$userId/avatar.$extension"
+        val extension = resolver.getType(uri)
+            ?.substringAfterLast('/')
+            ?.substringBefore(';')
+            ?.takeIf { it in setOf("jpg", "jpeg", "png", "webp") }
+            ?: "jpg"
+        val path = "$userId/avatar-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}.$extension"
         val bucket = client.storage.from("condotrack-avatars")
-        bucket.upload(path, bytes) { upsert = true }
+        bucket.upload(path, bytes)
         return bucket.publicUrl(path)
     }
 
