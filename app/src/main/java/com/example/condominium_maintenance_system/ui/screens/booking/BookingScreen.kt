@@ -20,9 +20,15 @@ import com.example.condominium_maintenance_system.ui.screens.common.*
 import com.example.condominium_maintenance_system.ui.theme.*
 import java.util.Calendar
 
-private const val DAYS_IN_MONTH = 30
-private const val FIRST_DAY_OFFSET = 6 // 1 Nov 2026 is a Sunday, the grid starts on Monday
-private const val CALENDAR_YEAR = 2026
+// The calendar can go forward up to December of this year
+private const val LAST_YEAR = 2100
+
+// What the calendar card shows: the days of a month, the 12 months of a year, or a page of years
+private enum class CalendarMode { DAYS, MONTHS, YEARS }
+
+private val monthButtons = listOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+)
 
 // Facility opening hours and booking rules
 private const val OPEN_MINUTE = 8 * 60            // 8:00 AM
@@ -35,19 +41,6 @@ private val CELL_WIDTH = 30.dp                    // width of one 30-minute cell
 private val ROW_HEIGHT = 48.dp
 private val HEADER_HEIGHT = 36.dp
 private val NAME_COLUMN_WIDTH = 108.dp
-
-// The calendar shows November 2026, so this returns today's day of that month.
-// Before November 2026 -> 1 (no past dates), after November 2026 -> beyond the last day (all dates are past).
-private fun todayInCalendar(): Int {
-    val now = Calendar.getInstance()
-    val year = now.get(Calendar.YEAR)
-    val month = now.get(Calendar.MONTH)
-    return when {
-        year < CALENDAR_YEAR || (year == CALENDAR_YEAR && month < Calendar.NOVEMBER) -> 1
-        year == CALENDAR_YEAR && month == Calendar.NOVEMBER -> now.get(Calendar.DAY_OF_MONTH)
-        else -> DAYS_IN_MONTH + 1
-    }
-}
 
 private val facilityPalettes = listOf(
     BluePale to BluePrimary,
@@ -116,18 +109,38 @@ fun BookingScreen(
     onDeleteFacility: (Facility) -> Unit,
     onAction: (String) -> Unit
 ) {
-    val today = todayInCalendar()
-    var selectedDay by remember { mutableIntStateOf(today.coerceIn(1, DAYS_IN_MONTH)) }
+    val today = todayDate()
+    var selectedDate by remember { mutableIntStateOf(today) }
+    var viewYear by remember { mutableIntStateOf(dateYear(today)) }
+    var viewMonth by remember { mutableIntStateOf(dateMonth(today)) }
+    var calendarMode by remember { mutableStateOf(CalendarMode.DAYS) }
+    var pickerYear by remember { mutableIntStateOf(dateYear(today)) }
     var showBookingDialog by remember { mutableStateOf(false) }
     var bookingToCancel by remember { mutableStateOf<FacilityBooking?>(null) }
     var dialogFacility by remember { mutableStateOf("") }
     var showAddFacility by remember { mutableStateOf(false) }
     var facilityToDelete by remember { mutableStateOf<Facility?>(null) }
     var showTimetable by remember { mutableStateOf(false) }
-    val myBookings = bookings.filter { it.unit == residentUnit }.sortedBy { it.date }
+    val myBookings = bookings
+        .filter { it.unit == residentUnit }
+        .sortedWith(compareBy({ it.date }, { it.startMinute }))
+    val maxDate = makeDate(LAST_YEAR, 12, 31)
+
+    // Jump to one date and show its month in the calendar
+    fun selectDate(date: Int) {
+        selectedDate = date
+        viewYear = dateYear(date)
+        viewMonth = dateMonth(date)
+        calendarMode = CalendarMode.DAYS
+    }
+
+    // Show another month; the selected date moves to today (this month) or the 1st (other months)
+    fun showMonth(year: Int, month: Int) {
+        selectDate(if (year == dateYear(today) && month == dateMonth(today)) today else makeDate(year, month, 1))
+    }
 
     fun openBooking(facilityName: String) {
-        if (selectedDay < today) {
+        if (selectedDate < today) {
             onAction("That date has already passed. Please choose another date.")
         } else {
             dialogFacility = facilityName
@@ -140,7 +153,7 @@ fun BookingScreen(
             title = "Facility booking",
             onBack = onBack,
             trailing = GlyphType.CALENDAR,
-            onTrailing = { selectedDay = today.coerceIn(1, DAYS_IN_MONTH) }
+            onTrailing = { selectDate(today) }
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -167,11 +180,41 @@ fun BookingScreen(
             item {
                 SectionTitle("Choose a date")
                 Spacer(Modifier.height(10.dp))
-                MonthCalendar(
-                    selectedDay = selectedDay,
+                CalendarPicker(
+                    mode = calendarMode,
+                    year = viewYear,
+                    month = viewMonth,
+                    pickerYear = pickerYear,
+                    selectedDate = selectedDate,
                     today = today,
-                    bookedCount = { day -> bookings.count { it.date == day && it.occupiesSlot() } },
-                    onSelect = { selectedDay = it }
+                    bookedCount = { date -> bookings.count { it.date == date && it.occupiesSlot() } },
+                    onSelectDate = { selectedDate = it },
+                    onPreviousMonth = {
+                        val previous = addMonths(viewYear, viewMonth, -1)
+                        showMonth(previous.first, previous.second)
+                    },
+                    onNextMonth = {
+                        val next = addMonths(viewYear, viewMonth, 1)
+                        showMonth(next.first, next.second)
+                    },
+                    onOpenMonths = {
+                        pickerYear = viewYear
+                        calendarMode = CalendarMode.MONTHS
+                    },
+                    onOpenYears = { calendarMode = CalendarMode.YEARS },
+                    onPickerYearChange = { pickerYear = it },
+                    onYearChosen = {
+                        pickerYear = it
+                        calendarMode = CalendarMode.MONTHS
+                    },
+                    onMonthChosen = { chosenYear, chosenMonth ->
+                        if (chosenYear == viewYear && chosenMonth == viewMonth) {
+                            calendarMode = CalendarMode.DAYS
+                        } else {
+                            showMonth(chosenYear, chosenMonth)
+                        }
+                    },
+                    onToday = { selectDate(today) }
                 )
             }
             item {
@@ -179,10 +222,10 @@ fun BookingScreen(
             }
             if (role == UserRole.RESIDENT) {
                 item {
-                    SectionTitle("Facilities on ${dayLabel(selectedDay)}")
+                    SectionTitle("Facilities on ${dayLabel(selectedDate)}")
                 }
                 items(facilities) { info ->
-                    val freeMinutes = freeMinutesFor(bookings, info.name, selectedDay)
+                    val freeMinutes = freeMinutesFor(bookings, info.name, selectedDate)
                     FacilityRow(info, freeMinutes) { openBooking(info.name) }
                 }
                 if (facilities.isEmpty()) {
@@ -289,12 +332,12 @@ fun BookingScreen(
 
     if (showBookingDialog) {
         BookingDialog(
-            date = selectedDay,
+            date = selectedDate,
             bookings = bookings,
             initialFacility = dialogFacility,
             facilities = facilities,
             residentUnit = residentUnit,
-            minStart = if (selectedDay == today) roundUpToStep(nowMinutes()) else 0,
+            minStart = if (selectedDate == today) roundUpToStep(nowMinutes()) else 0,
             onDismiss = { showBookingDialog = false },
             onSubmit = {
                 onAddBooking(it)
@@ -304,13 +347,14 @@ fun BookingScreen(
     }
     if (showTimetable) {
         TimetableDialog(
-            day = selectedDay,
+            date = selectedDate,
+            maxDate = maxDate,
             today = today,
             facilities = facilities,
             bookings = bookings,
             role = role,
             residentUnit = residentUnit,
-            onDayChange = { selectedDay = it.coerceIn(1, DAYS_IN_MONTH) },
+            onDayChange = { selectDate(it) },
             onDismiss = { showTimetable = false }
         )
     }
@@ -374,60 +418,256 @@ fun BookingScreen(
 }
 
 @Composable
-private fun MonthCalendar(
-    selectedDay: Int,
+private fun CalendarPicker(
+    mode: CalendarMode,
+    year: Int,
+    month: Int,
+    pickerYear: Int,
+    selectedDate: Int,
+    today: Int,
+    bookedCount: (Int) -> Int,
+    onSelectDate: (Int) -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onOpenMonths: () -> Unit,
+    onOpenYears: () -> Unit,
+    onPickerYearChange: (Int) -> Unit,
+    onYearChosen: (Int) -> Unit,
+    onMonthChosen: (Int, Int) -> Unit,
+    onToday: () -> Unit
+) {
+    val todayYear = dateYear(today)
+    val todayMonth = dateMonth(today)
+    CondoCard {
+        when (mode) {
+            CalendarMode.DAYS -> {
+                PickerHeader(
+                    title = monthTitle(year, month) + " ▾",
+                    onTitleClick = onOpenMonths,
+                    canGoPrevious = year * 12 + month > todayYear * 12 + todayMonth,
+                    canGoNext = year * 12 + month < LAST_YEAR * 12 + 12,
+                    onPrevious = onPreviousMonth,
+                    onNext = onNextMonth
+                )
+                Spacer(Modifier.height(10.dp))
+                DayGrid(
+                    year = year,
+                    month = month,
+                    selectedDate = selectedDate,
+                    today = today,
+                    bookedCount = bookedCount,
+                    onSelect = onSelectDate
+                )
+            }
+
+            CalendarMode.MONTHS -> {
+                PickerHeader(
+                    title = "$pickerYear ▾",
+                    onTitleClick = onOpenYears,
+                    canGoPrevious = pickerYear > todayYear,
+                    canGoNext = pickerYear < LAST_YEAR,
+                    onPrevious = { onPickerYearChange(pickerYear - 1) },
+                    onNext = { onPickerYearChange(pickerYear + 1) }
+                )
+                Spacer(Modifier.height(10.dp))
+                monthButtons.chunked(3).forEachIndexed { rowIndex, names ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        names.forEachIndexed { columnIndex, name ->
+                            val monthNumber = rowIndex * 3 + columnIndex + 1
+                            PickerCell(
+                                label = name,
+                                selected = pickerYear == year && monthNumber == month,
+                                current = pickerYear == todayYear && monthNumber == todayMonth,
+                                enabled = pickerYear * 12 + monthNumber >= todayYear * 12 + todayMonth,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onMonthChosen(pickerYear, monthNumber) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            CalendarMode.YEARS -> {
+                YearGrid(
+                    pickerYear = pickerYear,
+                    viewYear = year,
+                    todayYear = todayYear,
+                    onYearChosen = onYearChosen
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (mode == CalendarMode.DAYS) {
+                Box(Modifier.size(6.dp).background(Gold, CircleShape))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Has bookings · Today is outlined · Past dates are unavailable",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    if (mode == CalendarMode.MONTHS) "Choose a month" else "Choose a year",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onToday) { Text("Today") }
+        }
+    }
+}
+
+// The top row of the calendar card: previous button, title (tap to go one level up), next button
+@Composable
+private fun PickerHeader(
+    title: String,
+    onTitleClick: (() -> Unit)?,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        DayArrow("‹", enabled = canGoPrevious, onClick = onPrevious)
+        Text(
+            title,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.titleMedium
+        )
+        DayArrow("›", enabled = canGoNext, onClick = onNext)
+    }
+}
+
+@Composable
+private fun DayGrid(
+    year: Int,
+    month: Int,
+    selectedDate: Int,
     today: Int,
     bookedCount: (Int) -> Int,
     onSelect: (Int) -> Unit
 ) {
     val weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    val cells: List<Int?> = List<Int?>(FIRST_DAY_OFFSET) { null } + (1..DAYS_IN_MONTH).toList()
+    val cells: List<Int?> =
+        List<Int?>(firstDayOffset(year, month)) { null } + (1..daysInMonth(year, month)).toList()
     val weeks = cells.chunked(7)
-    CondoCard {
-        Text("November 2026", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekdays.forEach { name ->
-                Text(
-                    name,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        weeks.forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                for (index in 0 until 7) {
-                    val day = week.getOrNull(index)
-                    if (day == null) {
-                        Spacer(Modifier.weight(1f).aspectRatio(1f))
-                    } else {
-                        CalendarCell(
-                            day = day,
-                            selected = day == selectedDay,
-                            past = day < today,
-                            isToday = day == today,
-                            hasBookings = bookedCount(day) > 0,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelect(day) }
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).background(Gold, CircleShape))
-            Spacer(Modifier.width(6.dp))
+    Row(modifier = Modifier.fillMaxWidth()) {
+        weekdays.forEach { name ->
             Text(
-                "Has bookings · Today is outlined · Past dates are unavailable",
+                name,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+    Spacer(Modifier.height(4.dp))
+    weeks.forEach { week ->
+        Row(modifier = Modifier.fillMaxWidth()) {
+            for (index in 0 until 7) {
+                val day = week.getOrNull(index)
+                if (day == null) {
+                    Spacer(Modifier.weight(1f).aspectRatio(1f))
+                } else {
+                    val date = makeDate(year, month, day)
+                    CalendarCell(
+                        day = day,
+                        selected = date == selectedDate,
+                        past = date < today,
+                        isToday = date == today,
+                        hasBookings = bookedCount(date) > 0,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelect(date) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// A page of 12 years (3 columns x 4 rows)
+@Composable
+private fun YearGrid(
+    pickerYear: Int,
+    viewYear: Int,
+    todayYear: Int,
+    onYearChosen: (Int) -> Unit
+) {
+    var pageStart by remember { mutableIntStateOf(todayYear + ((pickerYear - todayYear) / 12) * 12) }
+    val pageEnd = minOf(pageStart + 11, LAST_YEAR)
+    PickerHeader(
+        title = "$pageStart – $pageEnd",
+        onTitleClick = null,
+        canGoPrevious = pageStart > todayYear,
+        canGoNext = pageStart + 12 <= LAST_YEAR,
+        onPrevious = { pageStart -= 12 },
+        onNext = { pageStart += 12 }
+    )
+    Spacer(Modifier.height(10.dp))
+    (pageStart..pageEnd).toList().chunked(3).forEach { years ->
+        Row(modifier = Modifier.fillMaxWidth()) {
+            years.forEach { year ->
+                PickerCell(
+                    label = year.toString(),
+                    selected = year == viewYear,
+                    current = year == todayYear,
+                    enabled = year >= todayYear,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onYearChosen(year) }
+                )
+            }
+            repeat(3 - years.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+// One button of the month grid or the year grid
+@Composable
+private fun PickerCell(
+    label: String,
+    selected: Boolean,
+    current: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .padding(4.dp)
+            .height(44.dp)
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .then(
+                if (current && !selected) {
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = when {
+                selected -> MaterialTheme.colorScheme.onPrimary
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+        )
     }
 }
 
@@ -674,7 +914,8 @@ private fun TimetableEntryCard(onClick: () -> Unit) {
 
 @Composable
 private fun TimetableDialog(
-    day: Int,
+    date: Int,
+    maxDate: Int,
     today: Int,
     facilities: List<Facility>,
     bookings: List<FacilityBooking>,
@@ -725,14 +966,14 @@ private fun TimetableDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    DayArrow("‹", enabled = day > 1) { onDayChange(day - 1) }
+                    DayArrow("‹", enabled = date > today) { onDayChange(addDays(date, -1)) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(dayLabel(day), style = MaterialTheme.typography.titleMedium)
-                        if (day == today) {
+                        Text(dayLabel(date), style = MaterialTheme.typography.titleMedium)
+                        if (date == today) {
                             Text("Today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    DayArrow("›", enabled = day < DAYS_IN_MONTH) { onDayChange(day + 1) }
+                    DayArrow("›", enabled = date < maxDate) { onDayChange(addDays(date, 1)) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -833,7 +1074,7 @@ private fun TimetableDialog(
                                 facilities.forEach { facility ->
                                     TimetableRow(
                                         bookings = bookings.filter {
-                                            it.facility == facility.name && it.date == day && it.occupiesSlot()
+                                            it.facility == facility.name && it.date == date && it.occupiesSlot()
                                         },
                                         role = role,
                                         residentUnit = residentUnit,
