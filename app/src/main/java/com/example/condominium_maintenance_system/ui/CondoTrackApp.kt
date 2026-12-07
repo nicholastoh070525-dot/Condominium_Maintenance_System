@@ -541,7 +541,7 @@ private fun AuthenticatedCondoTrack(
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
                     onRefresh = maintenanceViewModel::refresh,
                     onUpdateRequest = { request, update ->
-                        maintenanceViewModel.updateRequest(request, update) {
+                        maintenanceViewModel.updateRequest(request, update, context.contentResolver) {
                             val statusLabel = update.status.replace('_', ' ').lowercase()
                                 .replaceFirstChar { it.uppercase() }
                             emitNotification(

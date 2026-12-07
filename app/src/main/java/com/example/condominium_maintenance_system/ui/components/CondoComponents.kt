@@ -577,6 +577,8 @@ fun CondoTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 8,
     maxLength: Int? = null,
+    textAlign: TextAlign? = null,
+    fixedHeight: Dp? = null,
     supportingText: String? = null,
     enabled: Boolean = true,
     isError: Boolean = false
@@ -628,8 +630,13 @@ fun CondoTextField(
         BasicTextField(
             value = value,
             onValueChange = { updated ->
-                if (enabled && (maxLength == null || updated.length <= maxLength)) {
-                    onValueChange(updated)
+                val clamped = if (maxLength != null && updated.length > maxLength) {
+                    updated.take(maxLength)
+                } else {
+                    updated
+                }
+                if (enabled && (maxLength == null || clamped.length <= maxLength)) {
+                    onValueChange(clamped)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -641,15 +648,24 @@ fun CondoTextField(
             textStyle = MaterialTheme.typography.bodyLarge.merge(
                 TextStyle(
                     color = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = textAlign ?: TextAlign.Unspecified
                 )
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { innerTextField ->
-                Box(
-                    modifier = Modifier
+                val contentModifier = if (fixedHeight != null) {
+                    Modifier
                         .fillMaxWidth()
                         .heightIn(min = if (singleLine) 54.dp else 112.dp)
+                        .heightIn(max = fixedHeight)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (singleLine) 54.dp else 112.dp)
+                }
+                Box(
+                    modifier = contentModifier
                         .clip(RoundedCornerShape(18.dp))
                         .background(containerColor)
                         .border(1.5.dp, borderColor, RoundedCornerShape(18.dp))
@@ -659,7 +675,8 @@ fun CondoTextField(
                         Text(
                             placeholder,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            textAlign = textAlign ?: TextAlign.Unspecified
                         )
                     }
                     innerTextField()

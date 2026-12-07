@@ -97,7 +97,8 @@ data class MaintenanceRequestUpdate(
     val status: String,
     val technicianName: String?,
     val scheduledAt: String?,
-    val report: String?
+    val report: String?,
+    val photoUris: List<Uri> = emptyList()
 )
 
 data class MaintenanceTask(

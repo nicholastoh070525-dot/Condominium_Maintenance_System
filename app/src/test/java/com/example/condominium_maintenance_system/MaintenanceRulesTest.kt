@@ -70,6 +70,35 @@ class MaintenanceRulesTest {
     }
 
     @Test
+    fun taskOnlyMovesForwardOneStage() {
+        assertTrue(MaintenanceRules.canChangeTaskStatus("ASSIGNED", "IN_PROGRESS"))
+        assertTrue(MaintenanceRules.canChangeTaskStatus("IN_PROGRESS", "COMPLETED"))
+        assertFalse(MaintenanceRules.canChangeTaskStatus("ASSIGNED", "COMPLETED"))
+        assertFalse(MaintenanceRules.canChangeTaskStatus("COMPLETED", "IN_PROGRESS"))
+    }
+
+    @Test
+    fun repeatedSameTaskStatusUpdateIsAllowed() {
+        assertTrue(MaintenanceRules.canApplyTaskStatus("ASSIGNED", "ASSIGNED"))
+        assertTrue(MaintenanceRules.canApplyTaskStatus("IN_PROGRESS", "IN_PROGRESS"))
+        assertFalse(MaintenanceRules.canApplyTaskStatus("COMPLETED", "IN_PROGRESS"))
+    }
+
+    @Test
+    fun pastScheduleIsRejectedAndFutureScheduleIsAccepted() {
+        assertTrue(
+            MaintenanceRules.isScheduleInPast(
+                MaintenanceRules.scheduleTimestamp(2020, 0, 1, 12, 0)
+            )
+        )
+        assertFalse(
+            MaintenanceRules.isScheduleInPast(
+                MaintenanceRules.scheduleTimestamp(2099, 0, 1, 12, 0)
+            )
+        )
+    }
+
+    @Test
     fun scheduledTimestampCanBeParsedAndFormatted() {
         val scheduled = MaintenanceRules.scheduleTimestamp(
             year = 2026,

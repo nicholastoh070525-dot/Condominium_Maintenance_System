@@ -2,6 +2,13 @@
 
 package com.example.condominium_maintenance_system.ui.screens.requests
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +49,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.example.condominium_maintenance_system.data.model.ContentLimits
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -98,6 +109,7 @@ import com.example.condominium_maintenance_system.ui.theme.PurplePale
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.SuccessPale
 import java.text.SimpleDateFormat
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -116,6 +128,8 @@ private val maintenanceTimes = listOf(
     TimeOption("3:30 PM", 15, 30),
     TimeOption("5:00 PM", 17, 0)
 )
+
+private const val MAX_COMPLETION_PHOTOS = 4
 
 @Composable
 fun RequestsScreen(
@@ -182,7 +196,7 @@ fun RequestsScreen(
         ScreenHeader(
             title = "Maintenance",
             onBack = onBack,
-            trailing = if (role == UserRole.RESIDENT) GlyphType.ADD else GlyphType.CALENDAR,
+            trailing = if (role == UserRole.RESIDENT) GlyphType.WORK else GlyphType.CALENDAR,
             onTrailing = {
                 if (role == UserRole.RESIDENT) {
                     onNewRequest()
@@ -505,14 +519,15 @@ fun RequestsScreen(
                 request = request,
                 saving = processingId == request.id,
                 onDismiss = { manageRequest = null },
-                onSubmit = { report ->
+                onSubmit = { report, photoUris ->
                     onUpdateRequest(
                         request,
                         MaintenanceRequestUpdate(
                             status = "COMPLETED",
                             technicianName = request.technicianName,
                             scheduledAt = request.scheduledAt,
-                            report = report
+                            report = report,
+                            photoUris = photoUris
                         )
                     )
                     manageRequest = null
@@ -1629,9 +1644,65 @@ private fun CompleteRequestDialog(
     request: MaintenanceRequest,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit
+    onSubmit: (String, List<Uri>) -> Unit
 ) {
+    val context = LocalContext.current
     var report by remember { mutableStateOf("") }
+    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraMessage by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { selected ->
+        if (selected != null) {
+            photos = (photos + selected).distinct().take(MAX_COMPLETION_PHOTOS)
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        if (success && capturedUri != null) {
+            photos = (photos + capturedUri).distinct().take(MAX_COMPLETION_PHOTOS)
+            cameraMessage = null
+        } else if (!success) {
+            cameraMessage = "No photo was captured. You can try again or choose from Gallery."
+        }
+        pendingCameraUri = null
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val cameraUri = runCatching { createCompletionPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraMessage = "Camera permission is required to take a photo. You can still choose from Gallery."
+        }
+    }
+
+    fun openCamera() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            val cameraUri = runCatching { createCompletionPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1679,6 +1750,7 @@ private fun CompleteRequestDialog(
                     minLines = 5,
                     maxLines = 10,
                     maxLength = ContentLimits.MAINTENANCE_REPORT,
+                    fixedHeight = 210.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (report.isBlank()) {
@@ -1689,12 +1761,24 @@ private fun CompleteRequestDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
+                Spacer(Modifier.height(14.dp))
+                CompletionPhotoPicker(
+                    photos = photos,
+                    onAddFromGallery = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onTakePhoto = ::openCamera,
+                    onRemove = { uri -> photos = photos - uri },
+                    message = cameraMessage
+                )
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !saving && report.isNotBlank(),
-                onClick = { onSubmit(report.trim()) }
+                onClick = { onSubmit(report.trim(), photos) }
             ) {
                 Text(if (saving) "Completing…" else "Mark completed")
             }
@@ -1766,6 +1850,13 @@ private fun ManagementTaskCard(
                     color = if (mine) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (!mine) {
+                    Text(
+                        "Only the assigned manager can start or complete this task.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                    )
+                }
             }
             StatusPill(
                 MaintenanceRules.taskStatusLabel(task.status),
@@ -1905,6 +1996,98 @@ private fun CreateTaskDialog(
 }
 
 @Composable
+private fun CompletionPhotoPicker(
+    photos: List<Uri>,
+    onAddFromGallery: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onRemove: (Uri) -> Unit,
+    message: String?
+) {
+    Column {
+        Text(
+            "Completion photos (optional)",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(9.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            photos.forEach { uri ->
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                ) {
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = "Completion photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(23.dp)
+                            .background(Color.Black.copy(alpha = 0.62f), CircleShape)
+                            .clickable { onRemove(uri) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Glyph(
+                            GlyphType.CLOSE,
+                            Color.White,
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                }
+            }
+            if (photos.size < MAX_COMPLETION_PHOTOS) {
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
+                        .clickable(onClick = onAddFromGallery),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Glyph(
+                        GlyphType.ADD,
+                        MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(
+                enabled = photos.size < MAX_COMPLETION_PHOTOS,
+                onClick = onAddFromGallery
+            ) {
+                Text("Gallery")
+            }
+            TextButton(
+                enabled = photos.size < MAX_COMPLETION_PHOTOS,
+                onClick = onTakePhoto
+            ) {
+                Text("Take photo")
+            }
+        }
+        if (!message.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
 private fun CompleteTaskDialog(
     task: MaintenanceTask,
     saving: Boolean,
@@ -1933,8 +2116,9 @@ private fun CompleteTaskDialog(
                     label = "Completion report",
                     placeholder = "What was inspected, repaired or replaced?",
                     minLines = 5,
-                    maxLines = 10,
+                    maxLines = 8,
                     maxLength = ContentLimits.MAINTENANCE_REPORT,
+                    fixedHeight = 210.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1960,16 +2144,43 @@ private fun ScheduleField(
     onValueChange: (String?) -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var customTime by remember { mutableStateOf("") }
+    var scheduleError by remember { mutableStateOf<String?>(null) }
     val parsedDate = remember(value) { MaintenanceRules.parseTimestamp(value.orEmpty()) }
-    val selectedTime = remember(value) {
+    val customTimeOption = remember(customTime) { parseCustomTime(customTime) }
+    val closestExistingTime = remember(value) {
         parsedDate?.let { date ->
             val calendar = Calendar.getInstance().apply { time = date }
             findClosestTime(calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE))
         }
     }
+    val selectedTime = customTimeOption ?: closestExistingTime
+    val todayMillis = remember { datePickerMillis(null) }
+    val selectableDates = remember {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                utcTimeMillis >= todayMillis
+
+            override fun isSelectableYear(year: Int): Boolean =
+                year >= Calendar.getInstance().get(Calendar.YEAR)
+        }
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = datePickerMillis(parsedDate)
+            .takeIf { it >= todayMillis }
+            ?: todayMillis,
+        selectableDates = selectableDates
     )
+
+    fun commitSchedule(dateMillis: Long, time: TimeOption) {
+        val scheduled = scheduleFromMillis(dateMillis, time)
+        if (MaintenanceRules.isScheduleInPast(scheduled)) {
+            scheduleError = "Choose a future date and time."
+        } else {
+            onValueChange(scheduled)
+            scheduleError = null
+        }
+    }
 
     Text("Visit schedule", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(7.dp))
@@ -1986,15 +2197,53 @@ private fun ScheduleField(
             FilterChip(
                 selected = selectedTime == time,
                 onClick = {
-                    val millis = datePickerState.selectedDateMillis ?: datePickerMillis(null)
-                    onValueChange(scheduleFromMillis(millis, time))
+                    customTime = ""
+                    commitSchedule(datePickerState.selectedDateMillis ?: todayMillis, time)
                 },
                 label = { Text(time.label) }
             )
         }
     }
+    Spacer(Modifier.height(9.dp))
+    CondoTextField(
+        value = customTime,
+        onValueChange = { updated ->
+            customTime = updated
+            scheduleError = null
+            val parsed = parseCustomTime(updated)
+            if (parsed != null && (value != null || datePickerState.selectedDateMillis != null)) {
+                commitSchedule(
+                    datePickerState.selectedDateMillis ?: datePickerMillis(parsedDate),
+                    parsed
+                )
+            }
+        },
+        label = "Custom time",
+        placeholder = "Example: 2:45 PM",
+        singleLine = true,
+        maxLength = 8,
+        supportingText = if (customTime.isNotBlank() && customTimeOption == null) {
+            "Use a time like 2:45 PM or 14:45."
+        } else {
+            "Type any time instead of using the quick options."
+        },
+        isError = customTime.isNotBlank() && customTimeOption == null,
+        modifier = Modifier.fillMaxWidth()
+    )
+    scheduleError?.takeIf { it.isNotBlank() }?.let { message ->
+        Spacer(Modifier.height(6.dp))
+        Text(
+            message,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
     if (value != null) {
-        TextButton(onClick = { onValueChange(null) }) {
+        TextButton(onClick = {
+            customTime = ""
+            scheduleError = null
+            onValueChange(null)
+        }) {
             Text(
                 "Clear schedule",
                 color = MaterialTheme.colorScheme.error
@@ -2008,9 +2257,16 @@ private fun ScheduleField(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val millis = datePickerState.selectedDateMillis ?: datePickerMillis(null)
-                        onValueChange(scheduleFromMillis(millis, selectedTime ?: maintenanceTimes[0]))
-                        showDatePicker = false
+                        val millis = datePickerState.selectedDateMillis ?: todayMillis
+                        val time = customTimeOption ?: selectedTime ?: maintenanceTimes[0]
+                        val scheduled = scheduleFromMillis(millis, time)
+                        if (MaintenanceRules.isScheduleInPast(scheduled)) {
+                            scheduleError = "Choose a future date and time."
+                        } else {
+                            onValueChange(scheduled)
+                            scheduleError = null
+                            showDatePicker = false
+                        }
                     }
                 ) {
                     Text("Use date")
@@ -2061,6 +2317,16 @@ private fun SurfaceField(
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text("Choose", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
+}
+
+private fun createCompletionPhotoUri(context: Context): Uri {
+    val directory = File(context.cacheDir, "camera").apply { mkdirs() }
+    val photo = File.createTempFile("condotrack_completion_", ".jpg", directory)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        photo
+    )
 }
 
 @Composable
@@ -2461,6 +2727,28 @@ private fun findClosestTime(hour: Int, minute: Int): TimeOption =
     maintenanceTimes.minByOrNull {
         kotlin.math.abs(it.hour * 60 + it.minute - (hour * 60 + minute))
     } ?: maintenanceTimes[0]
+
+private fun parseCustomTime(value: String): TimeOption? {
+    val cleaned = value.trim()
+    if (cleaned.isBlank()) return null
+    val patterns = listOf("h:mm a", "h:mma", "HH:mm")
+    val parsed = patterns.firstNotNullOfOrNull { pattern ->
+        runCatching {
+            val date = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+            }.parse(cleaned)
+            date?.let {
+                val calendar = Calendar.getInstance().apply { time = it }
+                TimeOption(
+                    label = SimpleDateFormat("h:mm a", Locale.US).format(it),
+                    hour = calendar.get(Calendar.HOUR_OF_DAY),
+                    minute = calendar.get(Calendar.MINUTE)
+                )
+            }
+        }.getOrNull()
+    }
+    return parsed
+}
 
 private fun isCurrentMonth(month: Calendar): Boolean {
     val today = Calendar.getInstance()

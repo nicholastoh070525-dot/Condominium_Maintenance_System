@@ -93,7 +93,11 @@ class MaintenanceRepository {
         )
     }
 
-    suspend fun updateRequest(requestId: String, update: MaintenanceRequestUpdate) {
+    suspend fun updateRequest(
+        requestId: String,
+        update: MaintenanceRequestUpdate,
+        resolver: ContentResolver
+    ) {
         require(update.status in MaintenanceRules.requestStatuses) {
             "Choose a valid maintenance status."
         }
@@ -118,6 +122,9 @@ class MaintenanceRepository {
             require(!update.scheduledAt.isNullOrBlank()) {
                 "Choose a maintenance visit date and time."
             }
+            require(!MaintenanceRules.isScheduleInPast(update.scheduledAt.orEmpty())) {
+                "The selected maintenance time has already passed. Choose a future date and time."
+            }
         }
         if (nextStatus == "COMPLETED") {
             require(!update.report.isNullOrBlank()) {
@@ -126,6 +133,18 @@ class MaintenanceRepository {
             require(update.report.trim().length <= ContentLimits.MAINTENANCE_REPORT) {
                 "Maintenance report must not exceed ${ContentLimits.MAINTENANCE_REPORT} characters."
             }
+        }
+        val uploadedPhotoUrls = if (nextStatus == "COMPLETED" && update.photoUris.isNotEmpty()) {
+            update.photoUris.mapIndexed { index, uri ->
+                uploadPhoto(currentRow.residentId, uri, index, resolver)
+            }
+        } else {
+            emptyList()
+        }
+        val mergedPhotoUrls = if (uploadedPhotoUrls.isEmpty()) {
+            null
+        } else {
+            currentRow.photoUrls + uploadedPhotoUrls
         }
 
         client.from(REQUESTS_TABLE).update(
@@ -137,6 +156,9 @@ class MaintenanceRepository {
                 }
                 if (nextStatus == "COMPLETED") {
                     set("report", update.report?.trim())
+                    if (mergedPhotoUrls != null) {
+                        set("photo_urls", mergedPhotoUrls)
+                    }
                 }
                 set("updated_at", nowTimestamp())
             }
@@ -198,6 +220,9 @@ class MaintenanceRepository {
     suspend fun createTask(manager: UserProfile, draft: MaintenanceTaskDraft) {
         require(draft.title.trim().isNotBlank()) { "Enter a task title." }
         require(draft.scheduledAt.isNotBlank()) { "Choose a date and time." }
+        require(!MaintenanceRules.isScheduleInPast(draft.scheduledAt)) {
+            "The selected maintenance time has already passed. Choose a future date and time."
+        }
         require(draft.title.trim().length <= ContentLimits.MAINTENANCE_TASK_TITLE) {
             "Task title must not exceed ${ContentLimits.MAINTENANCE_TASK_TITLE} characters."
         }
@@ -226,8 +251,18 @@ class MaintenanceRepository {
         status: String,
         report: String?
     ) {
-        require(status in MaintenanceRules.taskStatuses) { "Choose a valid task status." }
-        if (status == "COMPLETED") {
+        val nextStatus = MaintenanceRules.normalizeTaskStatus(status)
+        require(nextStatus in MaintenanceRules.taskStatuses) { "Choose a valid task status." }
+        val currentRow = client.from(TASKS_TABLE)
+            .select { filter { eq("id", taskId) } }
+            .decodeList<MaintenanceTaskRow>()
+            .firstOrNull()
+            ?: error("Maintenance task not found.")
+        val currentStatus = MaintenanceRules.normalizeTaskStatus(currentRow.status)
+        check(MaintenanceRules.canApplyTaskStatus(currentStatus, nextStatus)) {
+            "This task is currently ${MaintenanceRules.taskStatusLabel(currentStatus)} and cannot change to ${MaintenanceRules.taskStatusLabel(nextStatus)}."
+        }
+        if (nextStatus == "COMPLETED") {
             require(!report.isNullOrBlank()) { "Add a short task report before completing it." }
             require(report.trim().length <= ContentLimits.MAINTENANCE_REPORT) {
                 "Completion report must not exceed ${ContentLimits.MAINTENANCE_REPORT} characters."
@@ -235,13 +270,14 @@ class MaintenanceRepository {
         }
         client.from(TASKS_TABLE).update(
             {
-                set("status", status.trim().uppercase().replace(' ', '_'))
+                set("status", nextStatus)
                 if (!report.isNullOrBlank()) set("report", report.trim())
             }
         ) {
             filter {
                 eq("id", taskId)
                 eq("assignee_id", managerId)
+                eq("status", currentRow.status)
             }
         }
 
@@ -250,7 +286,7 @@ class MaintenanceRepository {
             .decodeList<MaintenanceTaskRow>()
             .firstOrNull()
             ?: error("Maintenance task not found.")
-        check(MaintenanceRules.taskStatusLabel(updated.status).isNotBlank() && updated.status == status) {
+        check(MaintenanceRules.normalizeTaskStatus(updated.status) == nextStatus) {
             "Only the manager assigned to this task can update its status."
         }
     }

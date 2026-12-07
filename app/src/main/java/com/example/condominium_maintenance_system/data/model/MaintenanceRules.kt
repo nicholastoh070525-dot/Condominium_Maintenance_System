@@ -72,8 +72,34 @@ object MaintenanceRules {
         else -> "Assigned"
     }
 
+    fun normalizeTaskStatus(value: String): String =
+        value.trim()
+            .uppercase(Locale.US)
+            .replace('-', '_')
+            .replace(' ', '_')
+            .ifBlank { "ASSIGNED" }
+
+    fun canChangeTaskStatus(current: String, next: String): Boolean =
+        when (normalizeTaskStatus(current)) {
+            "ASSIGNED" -> normalizeTaskStatus(next) == "IN_PROGRESS"
+            "IN_PROGRESS" -> normalizeTaskStatus(next) == "COMPLETED"
+            else -> false
+        }
+
+    fun canApplyTaskStatus(current: String, next: String): Boolean {
+        val normalizedCurrent = normalizeTaskStatus(current)
+        val normalizedNext = normalizeTaskStatus(next)
+        return normalizedCurrent == normalizedNext ||
+                canChangeTaskStatus(normalizedCurrent, normalizedNext)
+    }
+
     fun isOpen(value: String): Boolean =
         normalizeRequestStatus(value) != "COMPLETED"
+
+    fun isScheduleInPast(value: String): Boolean {
+        val date = parseTimestamp(value) ?: return true
+        return date.before(Date())
+    }
 
     fun parseTimestamp(value: String): Date? {
         if (value.isBlank()) return null
