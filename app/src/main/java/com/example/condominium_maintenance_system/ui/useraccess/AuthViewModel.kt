@@ -18,21 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
 import com.example.condominium_maintenance_system.data.model.UserRole
-
-private const val NO_NETWORK_MESSAGE =
-    SessionRestoreRules.NO_NETWORK_MESSAGE
-
-private val noNetworkMessageMarkers = listOf(
-    "unable to resolve host",
-    "no address associated with hostname",
-    "network is unreachable",
-    "no route to host",
-    "no network connection"
-)
+import com.example.condominium_maintenance_system.ui.components.userMessage
 
 data class AuthUiState(
     val loading: Boolean = true,
@@ -318,7 +305,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 _state.value = AuthUiState(
                     loading = false,
                     profile = cached,
-                    error = NO_NETWORK_MESSAGE
+                    error = SessionRestoreRules.NO_NETWORK_MESSAGE
                 )
             } else {
                 if (result.profile == null && result.error == null) {
@@ -389,65 +376,4 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
         }
     }
-}
-
-internal fun Throwable.userMessage(fallback: String): String {
-    if (hasNoNetworkCause()) return NO_NETWORK_MESSAGE
-
-    val raw = message?.takeIf { it.isNotBlank() } ?: return fallback
-    val normalized = raw.lowercase()
-    if (noNetworkMessageMarkers.any(normalized::contains)) return NO_NETWORK_MESSAGE
-
-    val retrySeconds = Regex("""after\s+(\d+)\s+seconds?""", RegexOption.IGNORE_CASE)
-        .find(raw)
-        ?.groupValues
-        ?.getOrNull(1)
-    return when {
-        "error sending confirmation email" in normalized ||
-            "error sending recovery email" in normalized ||
-            "unexpected_failure" in normalized ->
-            "Authentication email could not be sent. Confirm Supabase custom SMTP is enabled and the SMTP credentials and sender are valid."
-
-        "invalid login credentials" in normalized ->
-            "Email or password is incorrect."
-
-        "email not confirmed" in normalized ->
-            "Verify your email code before signing in."
-
-        "otp_expired" in normalized ||
-            "token has expired" in normalized ||
-            "invalid otp" in normalized ->
-            "Wrong verification code."
-
-        "user already registered" in normalized ->
-            "An account with this email already exists. Sign in or reset your password."
-
-        "request timeout has expired" in normalized ||
-            "request_timeout" in normalized ->
-            "The request timed out. The email may still arrive, so check Inbox and Spam before trying again."
-
-        "rate limit" in normalized ||
-            "too many requests" in normalized ||
-            "security purposes" in normalized ->
-            retrySeconds?.let {
-                "Please wait $it seconds before requesting another email code."
-            } ?: "Too many email requests. Please wait before requesting another code."
-
-        else -> raw.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { fallback }
-    }
-}
-
-private fun Throwable.hasNoNetworkCause(): Boolean {
-    var current: Throwable? = this
-    val visited = mutableSetOf<Throwable>()
-    while (current != null && visited.add(current)) {
-        if (current is UnknownHostException ||
-            current is ConnectException ||
-            current is NoRouteToHostException
-        ) {
-            return true
-        }
-        current = current.cause
-    }
-    return false
 }
