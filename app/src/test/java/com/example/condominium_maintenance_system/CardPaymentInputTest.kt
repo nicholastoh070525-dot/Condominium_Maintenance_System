@@ -3,11 +3,11 @@ package com.example.condominium_maintenance_system
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.example.condominium_maintenance_system.ui.screens.billing.CardNumberOffsetMapping
-import com.example.condominium_maintenance_system.ui.screens.billing.CardNumberVisualTransformation
-import com.example.condominium_maintenance_system.ui.screens.billing.ExpiryOffsetMapping
-import com.example.condominium_maintenance_system.ui.screens.billing.ExpiryVisualTransformation
-import com.example.condominium_maintenance_system.ui.screens.billing.limitedInput
+import com.example.condominium_maintenance_system.ui.billing.order.CardNumberOffsetMapping
+import com.example.condominium_maintenance_system.ui.billing.order.CardNumberVisualTransformation
+import com.example.condominium_maintenance_system.ui.billing.order.ExpiryOffsetMapping
+import com.example.condominium_maintenance_system.ui.billing.order.ExpiryVisualTransformation
+import com.example.condominium_maintenance_system.ui.billing.order.limitedInput
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

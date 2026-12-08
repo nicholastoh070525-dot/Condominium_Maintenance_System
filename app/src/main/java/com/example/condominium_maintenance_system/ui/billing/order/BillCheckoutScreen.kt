@@ -1,8 +1,10 @@
-package com.example.condominium_maintenance_system.ui.screens.billing
+package com.example.condominium_maintenance_system.ui.billing.order
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,33 +27,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.MaintenanceFee
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
-import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 
 @Composable
-fun PaymentReviewScreen(
+fun BillCheckoutScreen(
     bill: MaintenanceFee,
     unitCode: String,
-    paymentMethod: String,
-    processing: Boolean,
+    selectedMethod: String,
+    paying: Boolean,
     onBack: () -> Unit,
-    onProcessPayment: () -> Unit
+    onMethodSelected: (String) -> Unit,
+    onConfirm: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = "Payment review", onBack = onBack)
+        ScreenHeader(title = "Payment", onBack = onBack)
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -68,7 +72,7 @@ fun PaymentReviewScreen(
                             .padding(20.dp)
                     ) {
                         Text(
-                            "Amount to pay",
+                            "Total Payment",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFFB9C9EE)
                         )
@@ -80,7 +84,7 @@ fun PaymentReviewScreen(
                         )
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            "${BillingRules.monthLabel(bill.month)} maintenance fee",
+                            "${BillingRules.monthLabel(bill.month)} maintenance fee · Due ${bill.dueDate}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color(0xFFD8E2F6)
                         )
@@ -89,12 +93,10 @@ fun PaymentReviewScreen(
             }
 
             item {
-                SectionTitle("Payment details")
-            }
-
-            item {
+                Text("Bill details", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
                 CondoCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                         DetailRow("Unit", unitCode.ifBlank { "—" })
                         DetailRow("Billing month", BillingRules.monthLabel(bill.month))
                         DetailRow("Due date", bill.dueDate)
@@ -104,40 +106,19 @@ fun PaymentReviewScreen(
             }
 
             item {
-                SectionTitle("Payment method")
-            }
-
-            item {
-                CondoCard(modifier = Modifier.clickable(onClick = onBack)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(paymentMethod, style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "Selected payment method",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            "Change",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                Text("Select Payment Method", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                BillingRules.paymentMethods.forEachIndexed { index, method ->
+                    PaymentMethodCard(
+                        title = method.name,
+                        subtitle = method.description,
+                        selected = selectedMethod == method.name,
+                        onClick = { onMethodSelected(method.name) }
+                    )
+                    if (index != BillingRules.paymentMethods.lastIndex) {
+                        Spacer(Modifier.height(10.dp))
                     }
                 }
-            }
-
-            item {
-                Text(
-                    "This is a simulated payment. No banking transaction is processed.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -152,9 +133,9 @@ fun PaymentReviewScreen(
                     .padding(horizontal = 20.dp, vertical = 14.dp)
             ) {
                 PrimaryActionButton(
-                    text = if (processing) "Processing payment…" else "Process Payment",
-                    enabled = !processing,
-                    onClick = onProcessPayment
+                    text = if (paying) "Processing…" else "Confirm Payment",
+                    enabled = selectedMethod.isNotBlank() && !paying,
+                    onClick = onConfirm
                 )
             }
         }
@@ -175,5 +156,47 @@ private fun DetailRow(label: String, value: String) {
             textAlign = TextAlign.End,
             modifier = Modifier.padding(start = 16.dp)
         )
+    }
+}
+
+@Composable
+private fun PaymentMethodCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .border(
+                        2.dp,
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline,
+                        CircleShape
+                    )
+                    .padding(4.dp)
+            ) {
+                if (selected) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                }
+            }
+        }
     }
 }

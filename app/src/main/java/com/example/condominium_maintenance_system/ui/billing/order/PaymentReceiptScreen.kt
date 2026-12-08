@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.billing
+package com.example.condominium_maintenance_system.ui.billing.order
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing

@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.billing
+package com.example.condominium_maintenance_system.ui.billing.menu
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

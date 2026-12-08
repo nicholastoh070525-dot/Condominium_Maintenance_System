@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.viewmodel
+package com.example.condominium_maintenance_system.ui.billing
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
