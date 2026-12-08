@@ -284,42 +284,42 @@ private fun AuthenticatedCondoTrack(
         }
     }
 
-    LaunchedEffect(profileState.message, profileState.error) {
-        (profileState.error ?: profileState.message)?.let { showMessage(it) }
+    LaunchedEffect(profileState.error) {
+        profileState.error?.let { showMessage(it) }
     }
-    LaunchedEffect(visitorState.message, visitorState.error) {
-        (visitorState.error ?: visitorState.message)?.let { showMessage(it) }
+    LaunchedEffect(visitorState.error) {
+        visitorState.error?.let { showMessage(it) }
     }
-    LaunchedEffect(billingState.message, billingState.error) {
-        (billingState.error ?: billingState.message)?.let { showMessage(it) }
+    LaunchedEffect(billingState.error) {
+        billingState.error?.let { showMessage(it) }
     }
     LaunchedEffect(bookingState.message, bookingState.error) {
-        (bookingState.error ?: bookingState.message)?.let {
-            showMessage(it)
+        if (bookingState.error != null || bookingState.message != null) {
+            bookingState.error?.let { showMessage(it) }
             bookingViewModel.clearFeedback()
         }
     }
     LaunchedEffect(maintenanceState.message, maintenanceState.error) {
-        (maintenanceState.error ?: maintenanceState.message)?.let {
-            showMessage(it)
+        if (maintenanceState.error != null || maintenanceState.message != null) {
+            maintenanceState.error?.let { showMessage(it) }
             maintenanceViewModel.clearFeedback()
         }
     }
     LaunchedEffect(managementBillingState.message, managementBillingState.error) {
-        (managementBillingState.error ?: managementBillingState.message)?.let {
-            showMessage(it)
+        if (managementBillingState.error != null || managementBillingState.message != null) {
+            managementBillingState.error?.let { showMessage(it) }
             managementBillingViewModel.clearFeedback()
         }
     }
     LaunchedEffect(lostFoundState.message, lostFoundState.error) {
-        (lostFoundState.error ?: lostFoundState.message)?.let {
-            showMessage(it)
+        if (lostFoundState.error != null || lostFoundState.message != null) {
+            lostFoundState.error?.let { showMessage(it) }
             lostFoundViewModel.clearFeedback()
         }
     }
     LaunchedEffect(notificationState.message, notificationState.error) {
-        (notificationState.error ?: notificationState.message)?.let {
-            showMessage(it)
+        if (notificationState.error != null || notificationState.message != null) {
+            notificationState.error?.let { showMessage(it) }
             notificationViewModel.clearFeedback()
         }
     }
