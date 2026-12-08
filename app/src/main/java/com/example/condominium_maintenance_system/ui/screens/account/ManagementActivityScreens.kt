@@ -15,10 +15,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +95,7 @@ fun PendingActionsScreen(
         MaintenanceRules.normalizeRequestStatus(it.status) == "PENDING"
     }
     val total = pendingVisitors.size + pendingBookings.size + pendingMaintenance.size
+    var bookingDecision by remember { mutableStateOf<Pair<FacilityBooking, String>?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Pending", onBack = onBack)
@@ -128,8 +135,8 @@ fun PendingActionsScreen(
                     PendingBookingRow(
                         booking = booking,
                         processing = bookingProcessingId == booking.id,
-                        onApprove = { onBookingDecision(booking, "Approved") },
-                        onReject = { onBookingDecision(booking, "Rejected") }
+                        onApprove = { bookingDecision = booking to "Approved" },
+                        onReject = { bookingDecision = booking to "Rejected" }
                     )
                 }
             }
@@ -144,6 +151,44 @@ fun PendingActionsScreen(
                 }
             }
         }
+    }
+
+    bookingDecision?.let { (booking, status) ->
+        val approving = status == "Approved"
+        AlertDialog(
+            onDismissRequest = { bookingDecision = null },
+            title = {
+                Text(if (approving) "Approve this booking?" else "Reject this booking?")
+            },
+            text = {
+                Text(
+                    "${booking.facility}\n" +
+                            "Unit ${booking.unit}\n" +
+                            "${booking.time}"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onBookingDecision(booking, status)
+                        bookingDecision = null
+                    },
+                    colors = if (approving) {
+                        ButtonDefaults.textButtonColors()
+                    } else {
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    }
+                ) {
+                    Text(if (approving) "Confirm approval" else "Confirm rejection")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookingDecision = null }) { Text("Cancel") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
     }
 }
 
@@ -293,7 +338,7 @@ private fun PendingBookingRow(
     CondoCard {
         Text(booking.facility, style = MaterialTheme.typography.labelLarge)
         Text(
-            "${booking.residentName.ifBlank { booking.unit }} · ${booking.time}",
+            "Unit ${booking.unit} · ${booking.time}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
