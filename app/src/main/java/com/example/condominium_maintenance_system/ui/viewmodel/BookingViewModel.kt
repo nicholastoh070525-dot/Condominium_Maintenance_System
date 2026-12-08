@@ -6,6 +6,7 @@ import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.BookingRepository
 import com.example.condominium_maintenance_system.ui.Facility
 import com.example.condominium_maintenance_system.ui.FacilityBooking
+import com.example.condominium_maintenance_system.ui.FacilityBlock
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.occupiesSlot
 import com.example.condominium_maintenance_system.ui.overlaps
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 data class BookingUiState(
     val bookings: List<FacilityBooking> = emptyList(),
     val facilities: List<Facility> = emptyList(),
+    val facilityBlocks: List<FacilityBlock> = emptyList(),
     val loading: Boolean = false,
     val processingId: String? = null,
     val error: String? = null,
@@ -34,10 +36,21 @@ class BookingViewModel(
         if (!SupabaseProvider.isConfigured) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { repository.getAll() to repository.getFacilities() }
-                .onSuccess { (bookings, facilities) ->
+            runCatching {
+                Triple(
+                    repository.getAll(),
+                    repository.getFacilities(),
+                    repository.getFacilityBlocks()
+                )
+            }
+                .onSuccess { (bookings, facilities, facilityBlocks) ->
                     _state.update {
-                        it.copy(bookings = bookings, facilities = facilities, loading = false)
+                        it.copy(
+                            bookings = bookings,
+                            facilities = facilities,
+                            facilityBlocks = facilityBlocks,
+                            loading = false
+                        )
                     }
                 }
                 .onFailure { error ->
@@ -113,6 +126,38 @@ class BookingViewModel(
                         it.copy(
                             processingId = null,
                             error = error.userMessage("Unable to update booking.")
+                        )
+                    }
+                }
+        }
+    }
+
+    fun deleteBooking(
+        booking: FacilityBooking,
+        residentId: String,
+        onDeleted: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(processingId = booking.id, error = null) }
+            runCatching {
+                repository.deletePendingBooking(booking.id, residentId)
+                repository.getAll()
+            }
+                .onSuccess { list ->
+                    _state.update {
+                        it.copy(
+                            bookings = list,
+                            processingId = null,
+                            message = "Booking request deleted."
+                        )
+                    }
+                    onDeleted()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            processingId = null,
+                            error = error.userMessage("Unable to delete booking request.")
                         )
                     }
                 }

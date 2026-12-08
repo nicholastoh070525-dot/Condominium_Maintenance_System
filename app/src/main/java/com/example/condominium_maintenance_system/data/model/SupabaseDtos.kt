@@ -192,7 +192,10 @@ data class MaintenanceTaskRow(
     val status: String,
     val notes: String? = null,
     val report: String? = null,
+    @SerialName("vendor_name") val vendorName: String? = null,
     @SerialName("photo_urls") val photoUrls: List<String> = emptyList(),
+    @SerialName("booking_block_scope") val bookingBlockScope: String = "NONE",
+    @SerialName("facility_id") val facilityId: String? = null,
     @SerialName("created_at") val createdAt: String? = null
 )
 
@@ -206,7 +209,19 @@ data class NewMaintenanceTaskPayload(
     val priority: String,
     @SerialName("scheduled_at") val scheduledAt: String,
     val status: String = "ASSIGNED",
-    val notes: String? = null
+    val notes: String? = null,
+    @SerialName("vendor_name") val vendorName: String? = null,
+    @SerialName("booking_block_scope") val bookingBlockScope: String = "NONE",
+    @SerialName("facility_id") val facilityId: String? = null
+)
+
+@Serializable
+data class FacilityBlockRow(
+    @SerialName("task_id") val taskId: String,
+    val title: String,
+    @SerialName("booking_block_scope") val bookingBlockScope: String,
+    @SerialName("facility_id") val facilityId: String? = null,
+    @SerialName("scheduled_at") val scheduledAt: String
 )
 
 @Serializable

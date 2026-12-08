@@ -232,17 +232,79 @@ class MaintenanceRepository {
         require(draft.notes.orEmpty().trim().length <= ContentLimits.MAINTENANCE_TASK_NOTES) {
             "Instructions must not exceed ${ContentLimits.MAINTENANCE_TASK_NOTES} characters."
         }
+        require(draft.vendorName.orEmpty().trim().length <= ContentLimits.MAINTENANCE_TECHNICIAN) {
+            "Technician or vendor name must not exceed ${ContentLimits.MAINTENANCE_TECHNICIAN} characters."
+        }
+        if (draft.bookingBlockScope == com.example.condominium_maintenance_system.ui.BookingBlockScope.FACILITY) {
+            require(!draft.facilityId.isNullOrBlank()) {
+                "Choose the facility affected by this maintenance task."
+            }
+        }
         client.from(TASKS_TABLE).insert(
             NewMaintenanceTaskPayload(
                 title = draft.title.trim(),
                 unitCode = draft.unit.trim().ifBlank { "Common area" },
-                assigneeId = manager.id,
-                assigneeName = manager.fullName,
+                assigneeId = draft.assigneeId?.takeIf { it.isNotBlank() } ?: manager.id,
+                assigneeName = draft.assigneeName?.takeIf { it.isNotBlank() } ?: manager.fullName,
                 priority = draft.priority,
                 scheduledAt = draft.scheduledAt,
-                notes = draft.notes?.trim()?.takeIf(String::isNotBlank)
+                notes = draft.notes?.trim()?.takeIf(String::isNotBlank),
+                vendorName = draft.vendorName?.trim()?.takeIf(String::isNotBlank),
+                bookingBlockScope = draft.bookingBlockScope.name,
+                facilityId = draft.facilityId.takeIf {
+                    draft.bookingBlockScope == com.example.condominium_maintenance_system.ui.BookingBlockScope.FACILITY
+                }
             )
         )
+    }
+
+    suspend fun startTask(
+        taskId: String,
+        currentManagerId: String,
+        assignment: com.example.condominium_maintenance_system.ui.MaintenanceTaskAssignment
+    ) {
+        require(assignment.assigneeId.isNotBlank()) { "Choose the manager responsible for this task." }
+        require(assignment.assigneeName.isNotBlank()) { "The assigned manager could not be loaded." }
+        require(!MaintenanceRules.isScheduleInPast(assignment.scheduledAt)) {
+            "Choose a future date and time."
+        }
+        require(assignment.vendorName.orEmpty().length <= ContentLimits.MAINTENANCE_TECHNICIAN) {
+            "Technician or vendor name is too long."
+        }
+        val current = client.from(TASKS_TABLE)
+            .select { filter { eq("id", taskId) } }
+            .decodeList<MaintenanceTaskRow>()
+            .firstOrNull()
+            ?: error("Maintenance task not found.")
+        check(current.assigneeId == currentManagerId) {
+            "Only the manager assigned to this task can change its assignment."
+        }
+        check(MaintenanceRules.normalizeTaskStatus(current.status) == "ASSIGNED") {
+            "Only an assigned task can be started."
+        }
+        client.from(TASKS_TABLE).update(
+            {
+                set("status", "IN_PROGRESS")
+                set("assignee_id", assignment.assigneeId)
+                set("assignee_name", assignment.assigneeName.trim())
+                set("scheduled_at", assignment.scheduledAt)
+                set("vendor_name", assignment.vendorName?.trim()?.takeIf(String::isNotBlank))
+            }
+        ) {
+            filter {
+                eq("id", taskId)
+                eq("assignee_id", currentManagerId)
+                eq("status", current.status)
+            }
+        }
+        val updated = client.from(TASKS_TABLE)
+            .select { filter { eq("id", taskId) } }
+            .decodeList<MaintenanceTaskRow>()
+            .firstOrNull()
+            ?: error("Maintenance task not found.")
+        check(MaintenanceRules.normalizeTaskStatus(updated.status) == "IN_PROGRESS") {
+            "The task could not be started. Refresh and try again."
+        }
     }
 
     suspend fun updateTask(
@@ -298,6 +360,27 @@ class MaintenanceRepository {
             ?: error("Maintenance task not found.")
         check(MaintenanceRules.normalizeTaskStatus(updated.status) == nextStatus) {
             "Only the manager assigned to this task can update its status."
+        }
+    }
+
+    suspend fun deleteTask(taskId: String) {
+        val task = client.from(TASKS_TABLE)
+            .select { filter { eq("id", taskId) } }
+            .decodeList<MaintenanceTaskRow>()
+            .firstOrNull()
+            ?: error("Maintenance task not found.")
+        val photoPaths = task.photoUrls.mapNotNull(::photoStoragePath)
+        client.from(TASKS_TABLE).delete {
+            filter { eq("id", taskId) }
+        }
+        val remaining = client.from(TASKS_TABLE)
+            .select { filter { eq("id", taskId) } }
+            .decodeList<MaintenanceTaskRow>()
+        check(remaining.isEmpty()) { "Maintenance task could not be deleted." }
+        if (photoPaths.isNotEmpty()) {
+            runCatching {
+                client.storage.from(IMAGE_BUCKET).delete(photoPaths)
+            }
         }
     }
 
@@ -364,7 +447,12 @@ class MaintenanceRepository {
         status = status.trim().uppercase().replace(' ', '_'),
         notes = notes,
         report = report,
+        vendorName = vendorName,
         photoUrls = photoUrls,
+        bookingBlockScope = com.example.condominium_maintenance_system.ui.BookingBlockScope.fromDatabase(
+            bookingBlockScope
+        ),
+        facilityId = facilityId,
         createdAt = createdAt
     )
 }

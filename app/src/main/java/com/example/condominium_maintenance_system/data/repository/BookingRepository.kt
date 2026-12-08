@@ -1,17 +1,24 @@
 package com.example.condominium_maintenance_system.data.repository
 
 import com.example.condominium_maintenance_system.data.model.FacilityBookingRow
+import com.example.condominium_maintenance_system.data.model.FacilityBlockRow
 import com.example.condominium_maintenance_system.data.model.FacilityRow
+import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.data.model.NewFacilityBookingPayload
 import com.example.condominium_maintenance_system.data.model.NewFacilityPayload
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
+import com.example.condominium_maintenance_system.ui.BookingBlockScope
+import com.example.condominium_maintenance_system.ui.FacilityBlock
 import com.example.condominium_maintenance_system.ui.Facility
 import com.example.condominium_maintenance_system.ui.FacilityBooking
 import com.example.condominium_maintenance_system.ui.UserProfile
+import com.example.condominium_maintenance_system.ui.makeDate
 import com.example.condominium_maintenance_system.ui.overlaps
 import com.example.condominium_maintenance_system.ui.dateToIso
 import com.example.condominium_maintenance_system.ui.isoToDate
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import java.util.Calendar
 
 private const val TABLE = "condotrack_facility_bookings"
 private const val FACILITY_TABLE = "condotrack_facilities"
@@ -68,6 +75,22 @@ class BookingRepository {
         check(updated.status == status) { "Booking could not be updated." }
     }
 
+    suspend fun deletePendingBooking(bookingId: String, residentId: String) {
+        client.from(TABLE).delete {
+            filter {
+                eq("id", bookingId)
+                eq("resident_id", residentId)
+                eq("status", "Pending")
+            }
+        }
+        val remaining = client.from(TABLE)
+            .select { filter { eq("id", bookingId) } }
+            .decodeList<FacilityBookingRow>()
+        check(remaining.isEmpty()) {
+            "Only your own pending booking request can be deleted."
+        }
+    }
+
     // ---------- Facilities ----------
 
     suspend fun getFacilities(): List<Facility> =
@@ -76,6 +99,30 @@ class BookingRepository {
             .decodeList<FacilityRow>()
             .map { Facility(name = it.name, symbol = it.symbol, id = it.id) }
             .sortedBy { it.name.lowercase() }
+
+    suspend fun getFacilityBlocks(): List<FacilityBlock> =
+        client.postgrest.rpc("get_active_facility_blocks")
+            .decodeList<FacilityBlockRow>()
+            .mapNotNull { row ->
+                val scope = BookingBlockScope.fromDatabase(row.bookingBlockScope)
+                if (scope == BookingBlockScope.NONE) {
+                    return@mapNotNull null
+                }
+                val scheduled = MaintenanceRules.parseTimestamp(row.scheduledAt)
+                    ?: return@mapNotNull null
+                val calendar = Calendar.getInstance().apply { time = scheduled }
+                FacilityBlock(
+                    taskId = row.taskId,
+                    title = row.title,
+                    scope = scope,
+                    facilityId = row.facilityId,
+                    date = makeDate(
+                        calendar.get(Calendar.YEAR),
+                        calendar.get(Calendar.MONTH) + 1,
+                        calendar.get(Calendar.DAY_OF_MONTH)
+                    )
+                )
+            }
 
     suspend fun addFacility(name: String, symbol: String) {
         client.from(FACILITY_TABLE).insert(

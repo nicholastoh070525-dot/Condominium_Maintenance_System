@@ -9,6 +9,7 @@ import com.example.condominium_maintenance_system.ui.MaintenanceRequest
 import com.example.condominium_maintenance_system.ui.MaintenanceRequestDraft
 import com.example.condominium_maintenance_system.ui.MaintenanceRequestUpdate
 import com.example.condominium_maintenance_system.ui.MaintenanceTask
+import com.example.condominium_maintenance_system.ui.MaintenanceTaskAssignment
 import com.example.condominium_maintenance_system.ui.MaintenanceTaskDraft
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
@@ -213,6 +214,40 @@ class MaintenanceViewModel(
         }
     }
 
+    fun startTask(
+        task: MaintenanceTask,
+        managerId: String,
+        assignment: MaintenanceTaskAssignment,
+        onStarted: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(processingId = task.id, error = null, message = null) }
+            runCatching {
+                repository.startTask(task.id, managerId, assignment)
+                loadData()
+            }
+                .onSuccess { (requests, tasks) ->
+                    _state.update {
+                        it.copy(
+                            requests = requests,
+                            tasks = tasks,
+                            processingId = null,
+                            message = "Maintenance task started."
+                        )
+                    }
+                    onStarted()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            processingId = null,
+                            error = error.userMessage("Unable to start maintenance task.")
+                        )
+                    }
+                }
+        }
+    }
+
     fun updateTask(
         task: MaintenanceTask,
         managerId: String,
@@ -255,6 +290,38 @@ class MaintenanceViewModel(
                         it.copy(
                             processingId = null,
                             error = error.userMessage("Unable to update maintenance task.")
+                        )
+                    }
+                }
+        }
+    }
+
+    fun deleteTask(
+        task: MaintenanceTask,
+        onDeleted: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _state.update { it.copy(processingId = task.id, error = null, message = null) }
+            runCatching {
+                repository.deleteTask(task.id)
+                loadData()
+            }
+                .onSuccess { (requests, tasks) ->
+                    _state.update {
+                        it.copy(
+                            requests = requests,
+                            tasks = tasks,
+                            processingId = null,
+                            message = "Maintenance task deleted."
+                        )
+                    }
+                    onDeleted()
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            processingId = null,
+                            error = error.userMessage("Unable to delete maintenance task.")
                         )
                     }
                 }

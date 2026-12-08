@@ -85,6 +85,19 @@ private fun freeMinutesFor(bookings: List<FacilityBooking>, facility: String, da
     return (CLOSE_MINUTE - OPEN_MINUTE) - bookedCells * STEP_MINUTES
 }
 
+private fun blockForFacility(
+    blocks: List<FacilityBlock>,
+    facility: Facility,
+    day: Int
+): FacilityBlock? = blocks.firstOrNull { block ->
+    block.date == day && (
+        block.scope == BookingBlockScope.ALL_FACILITIES ||
+            (block.scope == BookingBlockScope.FACILITY &&
+                facility.id.isNotBlank() &&
+                block.facilityId == facility.id)
+        )
+}
+
 // Block colour and text colour in the timetable, by booking status
 private fun blockColors(status: String): Pair<Color, Color> = when (status) {
     "Pending" -> Gold to Color(0xFF5A3B0C)
@@ -104,10 +117,13 @@ fun BookingScreen(
     residentUnit: String,
     bookings: List<FacilityBooking>,
     facilities: List<Facility>,
+    facilityBlocks: List<FacilityBlock> = emptyList(),
+    loading: Boolean = false,
     processingId: String? = null,
     onBack: () -> Unit,
     onAddBooking: (FacilityBooking) -> Unit,
     onBookingAction: (FacilityBooking, String) -> Unit,
+    onDeleteBooking: (FacilityBooking) -> Unit = {},
     onAddFacility: (String, String) -> Unit,
     onDeleteFacility: (Facility) -> Unit,
     onAction: (String) -> Unit
@@ -120,6 +136,7 @@ fun BookingScreen(
     var pickerYear by remember { mutableIntStateOf(dateYear(today)) }
     var showBookingDialog by remember { mutableStateOf(false) }
     var bookingToCancel by remember { mutableStateOf<FacilityBooking?>(null) }
+    var bookingToDelete by remember { mutableStateOf<FacilityBooking?>(null) }
     var dialogFacility by remember { mutableStateOf("") }
     var showAddFacility by remember { mutableStateOf(false) }
     var facilityToDelete by remember { mutableStateOf<Facility?>(null) }
@@ -145,8 +162,16 @@ fun BookingScreen(
     }
 
     fun openBooking(facilityName: String) {
-        if (selectedDate < today) {
+        if (loading) {
+            onAction("Facility availability is still loading. Please try again in a moment.")
+        } else if (selectedDate < today) {
             onAction("That date has already passed. Please choose another date.")
+        } else if (
+            facilities.firstOrNull { it.name == facilityName }?.let { facility ->
+                blockForFacility(facilityBlocks, facility, selectedDate)
+            } != null
+        ) {
+            onAction("This facility is unavailable because maintenance is scheduled.")
         } else {
             dialogFacility = facilityName
             showBookingDialog = true
@@ -192,7 +217,10 @@ fun BookingScreen(
                     pickerYear = pickerYear,
                     selectedDate = selectedDate,
                     today = today,
-                    bookedCount = { date -> bookings.count { it.date == date && it.occupiesSlot() } },
+                    bookedCount = { date ->
+                        bookings.count { it.date == date && it.occupiesSlot() } +
+                                facilityBlocks.count { it.date == date }
+                    },
                     onSelectDate = { selectedDate = it },
                     onPreviousMonth = {
                         val previous = addMonths(viewYear, viewMonth, -1)
@@ -230,15 +258,30 @@ fun BookingScreen(
                     SectionTitle("Facilities on ${dayLabel(selectedDate)}")
                 }
                 items(facilities) { info ->
-                    val freeMinutes = freeMinutesFor(bookings, info.name, selectedDate)
-                    FacilityRow(info, freeMinutes) { openBooking(info.name) }
+                    val block = blockForFacility(facilityBlocks, info, selectedDate)
+                    val freeMinutes = if (!loading && block == null) {
+                        freeMinutesFor(bookings, info.name, selectedDate)
+                    } else {
+                        0
+                    }
+                    FacilityRow(
+                        info = info,
+                        freeMinutes = freeMinutes,
+                        maintenanceReason = block?.title
+                    ) { openBooking(info.name) }
                 }
                 if (facilities.isEmpty()) {
                     item { EmptyStateCard("No facilities yet", "Management has not added any facilities.") }
                 }
                 item {
-                    PrimaryActionButton("Book a facility", enabled = facilities.isNotEmpty()) {
-                        openBooking(facilities.firstOrNull()?.name ?: "")
+                    val availableFacilities = facilities.filter { facility ->
+                        blockForFacility(facilityBlocks, facility, selectedDate) == null
+                    }
+                    PrimaryActionButton(
+                        "Book a facility",
+                        enabled = !loading && availableFacilities.isNotEmpty()
+                    ) {
+                        openBooking(availableFacilities.firstOrNull()?.name ?: "")
                     }
                 }
                 item {
@@ -259,7 +302,16 @@ fun BookingScreen(
                             }
                             StatusPill(booking.status, statusTone(booking.status))
                         }
-                        if (booking.occupiesSlot() && booking.date >= today) {
+                        if (booking.status == "Pending" && booking.id.isNotBlank()) {
+                            TextButton(
+                                onClick = { bookingToDelete = booking },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Delete")
+                            }
+                        } else if (booking.occupiesSlot() && booking.date >= today) {
                             TextButton(
                                 onClick = { bookingToCancel = booking },
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -350,7 +402,9 @@ fun BookingScreen(
             date = selectedDate,
             bookings = bookings,
             initialFacility = dialogFacility,
-            facilities = facilities,
+            facilities = facilities.filter { facility ->
+                blockForFacility(facilityBlocks, facility, selectedDate) == null
+            },
             residentUnit = residentUnit,
             minStart = if (selectedDate == today) roundUpToStep(nowMinutes()) else 0,
             onDismiss = { showBookingDialog = false },
@@ -367,6 +421,7 @@ fun BookingScreen(
             today = today,
             facilities = facilities,
             bookings = bookings,
+            facilityBlocks = facilityBlocks,
             role = role,
             residentUnit = residentUnit,
             onDayChange = { selectDate(it) },
@@ -395,6 +450,30 @@ fun BookingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { bookingToCancel = null }) { Text("Keep booking") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+    bookingToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { bookingToDelete = null },
+            title = { Text("Delete booking request?") },
+            text = { Text("${target.facility}\n${target.time}") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteBooking(target)
+                        bookingToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookingToDelete = null }) { Text("Cancel") }
             },
             shape = RoundedCornerShape(24.dp)
         )
@@ -852,10 +931,16 @@ private fun CalendarCell(
 }
 
 @Composable
-private fun FacilityRow(info: Facility, freeMinutes: Int, onClick: () -> Unit) {
+private fun FacilityRow(
+    info: Facility,
+    freeMinutes: Int,
+    maintenanceReason: String?,
+    onClick: () -> Unit
+) {
     val total = CLOSE_MINUTE - OPEN_MINUTE
     val (background, foreground) = paletteFor(info.name)
     val (label, tone) = when {
+        maintenanceReason != null -> "Maintenance" to PillTone.CORAL
         freeMinutes <= 0 -> "Full" to PillTone.CORAL
         freeMinutes < total -> "Limited" to PillTone.GOLD
         else -> "Available" to PillTone.BLUE
@@ -863,7 +948,7 @@ private fun FacilityRow(info: Facility, freeMinutes: Int, onClick: () -> Unit) {
     CondoCard(
         modifier = Modifier
             .clip(RoundedCornerShape(24.dp))
-            .clickable(enabled = freeMinutes > 0, onClick = onClick)
+            .clickable(enabled = freeMinutes > 0 && maintenanceReason == null, onClick = onClick)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -878,7 +963,12 @@ private fun FacilityRow(info: Facility, freeMinutes: Int, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(info.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (freeMinutes <= 0) "Fully booked on this day" else "${formatDuration(freeMinutes)} free of ${formatDuration(total)}",
+                    when {
+                        maintenanceReason != null ->
+                            "Unavailable: $maintenanceReason"
+                        freeMinutes <= 0 -> "Fully booked on this day"
+                        else -> "${formatDuration(freeMinutes)} free of ${formatDuration(total)}"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1054,6 +1144,7 @@ private fun TimetableDialog(
     today: Int,
     facilities: List<Facility>,
     bookings: List<FacilityBooking>,
+    facilityBlocks: List<FacilityBlock>,
     role: UserRole,
     residentUnit: String,
     onDayChange: (Int) -> Unit,
@@ -1262,6 +1353,11 @@ private fun TimetableDialog(
                             Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalState)) {
                                 Column(modifier = Modifier.width(gridWidth)) {
                                     facilities.forEach { facility ->
+                                        val maintenanceBlock = blockForFacility(
+                                            facilityBlocks,
+                                            facility,
+                                            date
+                                        )
                                         TimetableRow(
                                             bookings = bookings.filter {
                                                 it.facility == facility.name &&
@@ -1272,6 +1368,7 @@ private fun TimetableDialog(
                                             residentUnit = residentUnit,
                                             gridWidth = gridWidth,
                                             totalCells = totalCells,
+                                            maintenanceBlock = maintenanceBlock,
                                             selectedBookingId = selectedBooking?.id,
                                             onBookingClick = { selectedBooking = it }
                                         )
@@ -1456,6 +1553,7 @@ private fun TimetableRow(
     residentUnit: String,
     gridWidth: Dp,
     totalCells: Int,
+    maintenanceBlock: FacilityBlock?,
     selectedBookingId: String?,
     onBookingClick: (FacilityBooking) -> Unit
 ) {
@@ -1479,6 +1577,23 @@ private fun TimetableRow(
                 drawLine(hourLineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f)
             }
     ) {
+        maintenanceBlock?.let { block ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CoralPale.copy(alpha = 0.62f))
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    "Maintenance · ${block.title}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Coral,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         bookings.forEach { booking ->
             val start = booking.startMinute.coerceAtLeast(OPEN_MINUTE)
             val end = booking.endMinute.coerceAtMost(CLOSE_MINUTE)

@@ -81,9 +81,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
+import com.example.condominium_maintenance_system.ui.BookingBlockScope
+import com.example.condominium_maintenance_system.ui.Facility
 import com.example.condominium_maintenance_system.ui.MaintenanceRequest
 import com.example.condominium_maintenance_system.ui.MaintenanceRequestUpdate
 import com.example.condominium_maintenance_system.ui.MaintenanceTask
+import com.example.condominium_maintenance_system.ui.MaintenanceTaskAssignment
 import com.example.condominium_maintenance_system.ui.MaintenanceTaskDraft
 import com.example.condominium_maintenance_system.ui.UserProfile
 import com.example.condominium_maintenance_system.ui.UserRole
@@ -137,6 +140,8 @@ fun RequestsScreen(
     profile: UserProfile,
     requests: List<MaintenanceRequest>,
     tasks: List<MaintenanceTask>,
+    facilities: List<Facility> = emptyList(),
+    managementProfiles: List<UserProfile> = emptyList(),
     loading: Boolean,
     saving: Boolean,
     processingId: String?,
@@ -149,7 +154,9 @@ fun RequestsScreen(
     onUpdateRequest: (MaintenanceRequest, MaintenanceRequestUpdate) -> Unit,
     onDeleteRequest: (MaintenanceRequest) -> Unit,
     onCreateTask: (MaintenanceTaskDraft) -> Unit,
+    onStartTask: (MaintenanceTask, MaintenanceTaskAssignment) -> Unit = { _, _ -> },
     onUpdateTask: (MaintenanceTask, String, String?, List<Uri>) -> Unit,
+    onDeleteTask: (MaintenanceTask) -> Unit = {},
     onInitialRequestHandled: () -> Unit = {},
     onInitialTaskHandled: () -> Unit = {}
 ) {
@@ -162,7 +169,9 @@ fun RequestsScreen(
     var viewerInitialIndex by remember { mutableIntStateOf(0) }
     var showCreateTask by remember { mutableStateOf(false) }
     var completeTask by remember { mutableStateOf<MaintenanceTask?>(null) }
-    var quickTaskAction by remember { mutableStateOf<MaintenanceTask?>(null) }
+    var taskToStart by remember { mutableStateOf<MaintenanceTask?>(null) }
+    var taskDetails by remember { mutableStateOf<MaintenanceTask?>(null) }
+    var taskToDelete by remember { mutableStateOf<MaintenanceTask?>(null) }
     LaunchedEffect(initialRequestId, requests) {
         val target = initialRequestId?.let { id -> requests.firstOrNull { it.id == id } }
         if (target != null) {
@@ -180,7 +189,7 @@ fun RequestsScreen(
         val target = initialTaskId?.let { id -> tasks.firstOrNull { it.id == id } }
         if (target != null) {
             when (MaintenanceRules.normalizeTaskStatus(target.status)) {
-                "ASSIGNED" -> quickTaskAction = target
+                "ASSIGNED" -> taskToStart = target
                 "IN_PROGRESS" -> completeTask = target
             }
             onInitialTaskHandled()
@@ -403,9 +412,8 @@ fun RequestsScreen(
                                     task = task,
                                     profile = profile,
                                     processing = processingId == task.id,
-                                    onStart = {
-                                        onUpdateTask(task, "IN_PROGRESS", null, emptyList())
-                                    },
+                                    onOpen = { taskDetails = task },
+                                    onStart = { taskToStart = task },
                                     onComplete = { completeTask = task }
                                 )
                             }
@@ -432,6 +440,13 @@ fun RequestsScreen(
                                     calendarMonthOffset += 1
                                     selectedDay = 1
                                 },
+                                onMonthYearSelected = { year, monthIndex ->
+                                    val todayCalendar = Calendar.getInstance()
+                                    calendarMonthOffset =
+                                        (year - todayCalendar.get(Calendar.YEAR)) * 12 +
+                                                (monthIndex - todayCalendar.get(Calendar.MONTH))
+                                    selectedDay = 1
+                                },
                                 onSelectDay = { selectedDay = it }
                             )
                         }
@@ -447,7 +462,9 @@ fun RequestsScreen(
                                 month = calendarMonth,
                                 day = selectedDay,
                                 tasks = tasks,
-                                requests = requests
+                                requests = requests,
+                                onTaskClick = { taskDetails = it },
+                                onRequestClick = { detailRequest = it }
                             )
                         }
                     }
@@ -561,6 +578,8 @@ fun RequestsScreen(
     if (showCreateTask) {
         CreateTaskDialog(
             profile = profile,
+            facilities = facilities,
+            managementProfiles = managementProfiles,
             saving = saving,
             onDismiss = { showCreateTask = false },
             onSubmit = {
@@ -582,37 +601,66 @@ fun RequestsScreen(
         )
     }
 
-    quickTaskAction?.let { task ->
+    taskToStart?.let { task ->
+        StartTaskDialog(
+            task = task,
+            managementProfiles = managementProfiles,
+            currentManagerId = profile.id,
+            saving = processingId == task.id,
+            onDismiss = { taskToStart = null },
+            onSubmit = { assignment ->
+                onStartTask(task, assignment)
+                taskToStart = null
+            }
+        )
+    }
+
+    taskDetails?.let { task ->
+        TaskDetailsDialog(
+            task = task,
+            profile = profile,
+            processing = processingId == task.id,
+            onDismiss = { taskDetails = null },
+            onStart = {
+                taskDetails = null
+                taskToStart = task
+            },
+            onComplete = {
+                taskDetails = null
+                completeTask = task
+            },
+            onDelete = {
+                taskDetails = null
+                taskToDelete = task
+            }
+        )
+    }
+
+    taskToDelete?.let { task ->
         AlertDialog(
-            onDismissRequest = { quickTaskAction = null },
-            title = { Text("Start this task?") },
+            onDismissRequest = { taskToDelete = null },
+            title = { Text("Delete maintenance task?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(task.title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${task.unit} · ${MaintenanceRules.dateTimeSummary(task.scheduledAt)}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "Starting the task will record it as In Progress.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    "${task.title}\n" +
+                            "${task.unit} · ${MaintenanceRules.dateTimeSummary(task.scheduledAt)}"
+                )
             },
             confirmButton = {
                 TextButton(
-                    enabled = processingId != task.id,
                     onClick = {
-                        onUpdateTask(task, "IN_PROGRESS", null, emptyList())
-                        quickTaskAction = null
-                    }
+                        onDeleteTask(task)
+                        taskToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
-                    Text(if (processingId == task.id) "Starting…" else "Start task")
+                    Text("Delete")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { quickTaskAction = null }) { Text("Cancel") }
+                TextButton(onClick = { taskToDelete = null }) { Text("Cancel") }
             },
             shape = RoundedCornerShape(24.dp)
         )
@@ -1869,15 +1917,134 @@ private fun CompactTaskCard(task: MaintenanceTask) {
 }
 
 @Composable
+private fun TaskDetailsDialog(
+    task: MaintenanceTask,
+    profile: UserProfile,
+    processing: Boolean,
+    onDismiss: () -> Unit,
+    onStart: () -> Unit,
+    onComplete: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val mine = task.assigneeId == profile.id
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(task.title, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    task.unit,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 610.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatusPill(
+                        MaintenanceRules.taskStatusLabel(task.status),
+                        taskStatusTone(task.status)
+                    )
+                    Text(
+                        task.priority,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (task.priority == "Urgent") Coral else MaterialTheme.colorScheme.primary
+                    )
+                }
+                DetailInfoRow("Day", MaintenanceRules.dateSummary(task.scheduledAt))
+                DetailInfoRow("Time", MaintenanceRules.timeSummary(task.scheduledAt))
+                DetailInfoRow("Assigned to", task.assigneeName)
+                if (!task.vendorName.isNullOrBlank()) {
+                    DetailInfoRow("Technician / vendor", task.vendorName)
+                }
+                if (task.bookingBlockScope != BookingBlockScope.NONE) {
+                    DetailInfoRow(
+                        "Booking impact",
+                        if (task.bookingBlockScope == BookingBlockScope.ALL_FACILITIES) {
+                            "All facilities blocked for this day"
+                        } else {
+                            "Affected facility blocked for this day"
+                        }
+                    )
+                }
+                if (!task.notes.isNullOrBlank()) {
+                    DetailInfoRow("Instructions", task.notes)
+                }
+                if (!task.report.isNullOrBlank()) {
+                    DetailInfoRow("Completion report", task.report)
+                }
+                if (task.photoUrls.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        task.photoUrls.forEach { url ->
+                            AsyncImage(
+                                model = url,
+                                contentDescription = "Task completion photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (mine && MaintenanceRules.normalizeTaskStatus(task.status) == "ASSIGNED") {
+                    TextButton(enabled = !processing, onClick = onStart) {
+                        Text("Start task")
+                    }
+                }
+                if (mine && MaintenanceRules.normalizeTaskStatus(task.status) == "IN_PROGRESS") {
+                    TextButton(enabled = !processing, onClick = onComplete) {
+                        Text("Add report")
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    enabled = !processing,
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
 private fun ManagementTaskCard(
     task: MaintenanceTask,
     profile: UserProfile,
     processing: Boolean,
+    onOpen: () -> Unit,
     onStart: () -> Unit,
     onComplete: () -> Unit
 ) {
     val mine = task.assigneeId == profile.id
-    CondoCard {
+    CondoCard(modifier = Modifier.clickable(onClick = onOpen)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
@@ -1908,6 +2075,13 @@ private fun ManagementTaskCard(
                     color = if (mine) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (!task.vendorName.isNullOrBlank()) {
+                    Text(
+                        "Technician: ${task.vendorName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (!mine) {
                     Text(
                         "Only the assigned manager can start or complete this task.",
@@ -1928,6 +2102,25 @@ private fun ManagementTaskCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (task.bookingBlockScope != BookingBlockScope.NONE) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = CoralPale.copy(alpha = 0.72f),
+                contentColor = Coral
+            ) {
+                Text(
+                    if (task.bookingBlockScope == BookingBlockScope.ALL_FACILITIES) {
+                        "All facilities blocked on task day"
+                    } else {
+                        "Affected facility blocked on task day"
+                    },
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
         if (!task.report.isNullOrBlank()) {
             Spacer(Modifier.height(10.dp))
@@ -1970,8 +2163,133 @@ private fun ManagementTaskCard(
 }
 
 @Composable
+private fun StartTaskDialog(
+    task: MaintenanceTask,
+    managementProfiles: List<UserProfile>,
+    currentManagerId: String,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (MaintenanceTaskAssignment) -> Unit
+) {
+    val assigneeOptions = managementProfiles
+        .filter { it.role == UserRole.MANAGEMENT }
+        .map { it.id to it.fullName }
+        .toMutableList()
+        .apply {
+            if (none { it.first == task.assigneeId }) {
+                add(task.assigneeId to task.assigneeName)
+            }
+        }
+    var assigneeId by remember { mutableStateOf(task.assigneeId) }
+    var assigneeName by remember { mutableStateOf(task.assigneeName) }
+    var scheduledAt by remember { mutableStateOf<String?>(task.scheduledAt) }
+    var vendorName by remember { mutableStateOf(task.vendorName.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Assign and start task", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    task.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 610.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                DetailBlock(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
+                    DetailBlockTitle(
+                        title = task.unit,
+                        glyph = GlyphType.WORK,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Choose the responsible manager, confirm the schedule and record an external technician if needed.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("Assigned manager", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    assigneeOptions.distinctBy { it.first }.forEach { (managerId, managerName) ->
+                        FilterChip(
+                            selected = assigneeId == managerId,
+                            onClick = {
+                                assigneeId = managerId
+                                assigneeName = managerName
+                            },
+                            label = {
+                                Text(
+                                    if (managerId == currentManagerId) {
+                                        "$managerName (you)"
+                                    } else {
+                                        managerName
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                ScheduleField(
+                    value = scheduledAt,
+                    onValueChange = { scheduledAt = it }
+                )
+                Spacer(Modifier.height(12.dp))
+                CondoTextField(
+                    value = vendorName,
+                    onValueChange = { vendorName = it },
+                    label = "External technician / vendor (optional)",
+                    placeholder = "Example: Rafiq A. · Plumbing",
+                    singleLine = true,
+                    maxLength = ContentLimits.MAINTENANCE_TECHNICIAN,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !saving &&
+                        assigneeId.isNotBlank() &&
+                        scheduledAt?.isNotBlank() == true,
+                onClick = {
+                    onSubmit(
+                        MaintenanceTaskAssignment(
+                            assigneeId = assigneeId,
+                            assigneeName = assigneeName,
+                            scheduledAt = requireNotNull(scheduledAt),
+                            vendorName = vendorName.takeIf { it.isNotBlank() }
+                        )
+                    )
+                }
+            ) {
+                Text(if (saving) "Starting…" else "Start task")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
 private fun CreateTaskDialog(
     profile: UserProfile,
+    facilities: List<Facility>,
+    managementProfiles: List<UserProfile>,
     saving: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (MaintenanceTaskDraft) -> Unit
@@ -1981,6 +2299,13 @@ private fun CreateTaskDialog(
     var priority by remember { mutableStateOf("Normal") }
     var scheduledAt by remember { mutableStateOf<String?>(null) }
     var notes by remember { mutableStateOf("") }
+    var bookingBlockScope by remember { mutableStateOf(BookingBlockScope.NONE) }
+    var selectedFacilityId by remember { mutableStateOf<String?>(null) }
+    val assigneeOptions = managementProfiles
+        .filter { it.role == UserRole.MANAGEMENT }
+        .ifEmpty { listOf(profile) }
+    var assigneeId by remember { mutableStateOf(profile.id) }
+    var assigneeName by remember { mutableStateOf(profile.fullName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1992,11 +2317,37 @@ private fun CreateTaskDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "This task will be assigned to ${profile.fullName}.",
+                    "Choose the manager responsible for this task.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
+                Text("Assign to", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    assigneeOptions.forEach { manager ->
+                        FilterChip(
+                            selected = assigneeId == manager.id,
+                            onClick = {
+                                assigneeId = manager.id
+                                assigneeName = manager.fullName
+                            },
+                            label = {
+                                Text(
+                                    if (manager.id == profile.id) {
+                                        "${manager.fullName} (you)"
+                                    } else {
+                                        manager.fullName
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(11.dp))
                 CondoTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -2016,6 +2367,66 @@ private fun CreateTaskDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(11.dp))
+                Text("Booking impact", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Choose whether this work should prevent residents from booking facilities.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(7.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    FilterChip(
+                        selected = bookingBlockScope == BookingBlockScope.NONE,
+                        onClick = {
+                            bookingBlockScope = BookingBlockScope.NONE
+                            selectedFacilityId = null
+                        },
+                        label = { Text("No block") }
+                    )
+                    FilterChip(
+                        selected = bookingBlockScope == BookingBlockScope.FACILITY,
+                        onClick = { bookingBlockScope = BookingBlockScope.FACILITY },
+                        label = { Text("One facility") }
+                    )
+                    FilterChip(
+                        selected = bookingBlockScope == BookingBlockScope.ALL_FACILITIES,
+                        onClick = {
+                            bookingBlockScope = BookingBlockScope.ALL_FACILITIES
+                            selectedFacilityId = null
+                        },
+                        label = { Text("All facilities") }
+                    )
+                }
+                if (bookingBlockScope == BookingBlockScope.FACILITY) {
+                    Spacer(Modifier.height(7.dp))
+                    if (facilities.isEmpty()) {
+                        Text(
+                            "No facilities are available. Add a facility before using this option.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            facilities.forEach { facility ->
+                                FilterChip(
+                                    selected = selectedFacilityId == facility.id,
+                                    onClick = {
+                                        selectedFacilityId = facility.id
+                                        unit = facility.name
+                                    },
+                                    label = { Text(facility.name) }
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(11.dp))
                 Text("Priority", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
@@ -2048,7 +2459,11 @@ private fun CreateTaskDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !saving && title.isNotBlank() && scheduledAt != null,
+                enabled = !saving &&
+                        title.isNotBlank() &&
+                        scheduledAt != null &&
+                        (bookingBlockScope != BookingBlockScope.FACILITY ||
+                                selectedFacilityId != null),
                 onClick = {
                     onSubmit(
                         MaintenanceTaskDraft(
@@ -2056,7 +2471,13 @@ private fun CreateTaskDialog(
                             unit = unit,
                             priority = priority,
                             scheduledAt = requireNotNull(scheduledAt),
-                            notes = notes
+                            notes = notes,
+                            assigneeId = assigneeId,
+                            assigneeName = assigneeName,
+                            bookingBlockScope = bookingBlockScope,
+                            facilityId = selectedFacilityId.takeIf {
+                                bookingBlockScope == BookingBlockScope.FACILITY
+                            }
                         )
                     )
                 }
@@ -2555,6 +2976,8 @@ private fun createCompletionPhotoUri(context: Context): Uri {
     )
 }
 
+private enum class MaintenanceCalendarMode { DAYS, MONTHS, YEARS }
+
 @Composable
 private fun MaintenanceCalendar(
     month: Calendar,
@@ -2563,14 +2986,25 @@ private fun MaintenanceCalendar(
     requests: List<MaintenanceRequest>,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onMonthYearSelected: (Int, Int) -> Unit,
     onSelectDay: (Int) -> Unit
 ) {
     val weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val monthNames = listOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    )
     val daysInMonth = month.getActualMaximum(Calendar.DAY_OF_MONTH)
     val firstDayOffset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
     val cells: List<Int?> = List<Int?>(firstDayOffset) { null } + (1..daysInMonth).toList()
     val weeks = cells.chunked(7)
     val monthTitle = SimpleDateFormat("MMMM yyyy", Locale.US).format(month.time)
+    var mode by remember { mutableStateOf(MaintenanceCalendarMode.DAYS) }
+    var pickerYear by remember(month.get(Calendar.YEAR)) {
+        mutableIntStateOf(month.get(Calendar.YEAR))
+    }
+    val yearStart = pickerYear - 3
+    val years = (yearStart until yearStart + 12).toList()
 
     CondoCard(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -2597,13 +3031,39 @@ private fun MaintenanceCalendar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CalendarNavigationButton("‹", onPreviousMonth)
+            CalendarNavigationButton("‹") {
+                when (mode) {
+                    MaintenanceCalendarMode.DAYS -> onPreviousMonth()
+                    MaintenanceCalendarMode.MONTHS -> pickerYear -= 1
+                    MaintenanceCalendarMode.YEARS -> pickerYear -= 12
+                }
+            }
             Text(
-                monthTitle,
+                when (mode) {
+                    MaintenanceCalendarMode.DAYS -> "$monthTitle ▾"
+                    MaintenanceCalendarMode.MONTHS -> "$pickerYear ▾"
+                    MaintenanceCalendarMode.YEARS -> "$yearStart – ${yearStart + 11}"
+                },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        mode = when (mode) {
+                            MaintenanceCalendarMode.DAYS -> MaintenanceCalendarMode.MONTHS
+                            MaintenanceCalendarMode.MONTHS -> MaintenanceCalendarMode.YEARS
+                            MaintenanceCalendarMode.YEARS -> MaintenanceCalendarMode.YEARS
+                        }
+                    }
+                    .padding(6.dp),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
-            CalendarNavigationButton("›", onNextMonth)
+            CalendarNavigationButton("›") {
+                when (mode) {
+                    MaintenanceCalendarMode.DAYS -> onNextMonth()
+                    MaintenanceCalendarMode.MONTHS -> pickerYear += 1
+                    MaintenanceCalendarMode.YEARS -> pickerYear += 12
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Surface(
@@ -2612,41 +3072,81 @@ private fun MaintenanceCalendar(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
         ) {
             Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 9.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    weekdays.forEach { name ->
-                        Text(
-                            name.take(1),
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(Modifier.height(7.dp))
-                weeks.forEach { week ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        for (index in 0 until 7) {
-                            val day = week.getOrNull(index)
-                            if (day == null) {
-                                Spacer(Modifier.weight(1f).height(46.dp))
-                            } else {
-                                val hasTask = tasks.any {
-                                    isSameDay(it.scheduledAt, month, day)
-                                }
-                                val hasRequest = requests.any {
-                                    isSameDay(it.scheduledAt, month, day)
-                                }
-                                CalendarDayCell(
-                                    day = day,
-                                    selected = day == selectedDay,
-                                    today = isCurrentMonth(month) &&
-                                        day == Calendar.getInstance().get(Calendar.DAY_OF_MONTH),
-                                    hasTasks = hasTask,
-                                    hasComplaintVisit = hasRequest,
+                when (mode) {
+                    MaintenanceCalendarMode.DAYS -> {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            weekdays.forEach { name ->
+                                Text(
+                                    name.take(1),
                                     modifier = Modifier.weight(1f),
-                                    onClick = { onSelectDay(day) }
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        weeks.forEach { week ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                for (index in 0 until 7) {
+                                    val day = week.getOrNull(index)
+                                    if (day == null) {
+                                        Spacer(Modifier.weight(1f).height(46.dp))
+                                    } else {
+                                        val hasTask = tasks.any {
+                                            isSameDay(it.scheduledAt, month, day)
+                                        }
+                                        val hasRequest = requests.any {
+                                            isSameDay(it.scheduledAt, month, day)
+                                        }
+                                        CalendarDayCell(
+                                            day = day,
+                                            selected = day == selectedDay,
+                                            today = isCurrentMonth(month) &&
+                                                day == Calendar.getInstance()
+                                                    .get(Calendar.DAY_OF_MONTH),
+                                            hasTasks = hasTask,
+                                            hasComplaintVisit = hasRequest,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { onSelectDay(day) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    MaintenanceCalendarMode.MONTHS -> {
+                        monthNames.indices.chunked(3).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                row.forEach { monthIndex ->
+                                    CalendarSelectionCell(
+                                        label = monthNames[monthIndex],
+                                        selected = pickerYear == month.get(Calendar.YEAR) &&
+                                                monthIndex == month.get(Calendar.MONTH),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        onMonthYearSelected(pickerYear, monthIndex)
+                                        mode = MaintenanceCalendarMode.DAYS
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    MaintenanceCalendarMode.YEARS -> {
+                        years.chunked(3).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                row.forEach { year ->
+                                    CalendarSelectionCell(
+                                        label = year.toString(),
+                                        selected = year == month.get(Calendar.YEAR),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        pickerYear = year
+                                        mode = MaintenanceCalendarMode.MONTHS
+                                    }
+                                }
                             }
                         }
                     }
@@ -2660,6 +3160,37 @@ private fun MaintenanceCalendar(
         ) {
             CalendarLegendItem("Task", Gold)
             CalendarLegendItem("Complaint visit", MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun CalendarSelectionCell(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .padding(4.dp)
+            .height(48.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -2764,7 +3295,9 @@ private fun CalendarAgenda(
     month: Calendar,
     day: Int,
     tasks: List<MaintenanceTask>,
-    requests: List<MaintenanceRequest>
+    requests: List<MaintenanceRequest>,
+    onTaskClick: (MaintenanceTask) -> Unit,
+    onRequestClick: (MaintenanceRequest) -> Unit
 ) {
     val dailyTasks = tasks.filter { isSameDay(it.scheduledAt, month, day) }
     val dailyRequests = requests.filter { isSameDay(it.scheduledAt, month, day) }
@@ -2829,7 +3362,8 @@ private fun CalendarAgenda(
                 title = task.title,
                 detail = "${MaintenanceRules.timeSummary(task.scheduledAt)} · ${task.assigneeName}",
                 badge = MaintenanceRules.taskStatusLabel(task.status),
-                type = AgendaType.TASK
+                type = AgendaType.TASK,
+                onClick = { onTaskClick(task) }
             )
         }
         dailyRequests.forEach { request ->
@@ -2837,7 +3371,8 @@ private fun CalendarAgenda(
                 title = request.title,
                 detail = "${MaintenanceRules.timeSummary(request.scheduledAt)} · ${request.unitCode}",
                 badge = MaintenanceRules.requestStatusLabel(request.status),
-                type = AgendaType.COMPLAINT_VISIT
+                type = AgendaType.COMPLAINT_VISIT,
+                onClick = { onRequestClick(request) }
             )
         }
         }
@@ -2851,13 +3386,15 @@ private fun AgendaRow(
     title: String,
     detail: String,
     badge: String,
-    type: AgendaType
+    type: AgendaType,
+    onClick: () -> Unit
 ) {
     val accent = if (type == AgendaType.TASK) Gold else MaterialTheme.colorScheme.primary
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f)
     ) {

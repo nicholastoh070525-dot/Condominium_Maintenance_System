@@ -114,7 +114,10 @@ data class MaintenanceTask(
     val status: String,
     val notes: String? = null,
     val report: String? = null,
+    val vendorName: String? = null,
     val photoUrls: List<String> = emptyList(),
+    val bookingBlockScope: BookingBlockScope = BookingBlockScope.NONE,
+    val facilityId: String? = null,
     val createdAt: String? = null
 )
 
@@ -123,7 +126,39 @@ data class MaintenanceTaskDraft(
     val unit: String,
     val priority: String,
     val scheduledAt: String,
-    val notes: String? = null
+    val notes: String? = null,
+    val assigneeId: String? = null,
+    val assigneeName: String? = null,
+    val vendorName: String? = null,
+    val bookingBlockScope: BookingBlockScope = BookingBlockScope.NONE,
+    val facilityId: String? = null
+)
+
+data class MaintenanceTaskAssignment(
+    val assigneeId: String,
+    val assigneeName: String,
+    val scheduledAt: String,
+    val vendorName: String? = null
+)
+
+enum class BookingBlockScope {
+    NONE,
+    FACILITY,
+    ALL_FACILITIES;
+
+    companion object {
+        fun fromDatabase(value: String): BookingBlockScope =
+            entries.firstOrNull { it.name.equals(value.trim(), ignoreCase = true) }
+                ?: NONE
+    }
+}
+
+data class FacilityBlock(
+    val taskId: String,
+    val title: String,
+    val scope: BookingBlockScope,
+    val facilityId: String?,
+    val date: Int
 )
 
 data class FacilityBooking(

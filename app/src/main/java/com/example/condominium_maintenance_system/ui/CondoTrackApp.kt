@@ -324,6 +324,9 @@ private fun AuthenticatedCondoTrack(
         }
     }
     LaunchedEffect(destination, role) {
+        if (destination == AppDestination.BOOKINGS) {
+            bookingViewModel.load()
+        }
         if (role == UserRole.MANAGEMENT &&
             destination in setOf(AppDestination.BILLING, AppDestination.APPROVED_OUTCOMES)
         ) {
@@ -584,6 +587,10 @@ private fun AuthenticatedCondoTrack(
                     profile = currentProfile,
                     requests = maintenanceState.requests,
                     tasks = maintenanceState.tasks,
+                    facilities = bookingState.facilities,
+                    managementProfiles = profileState.profiles.filter {
+                        it.role == UserRole.MANAGEMENT
+                    },
                     loading = maintenanceState.loading,
                     saving = maintenanceState.saving,
                     processingId = maintenanceState.processingId,
@@ -635,6 +642,17 @@ private fun AuthenticatedCondoTrack(
                                 null,
                                 "USER"
                             )
+                            maintenanceViewModel.refresh()
+                            bookingViewModel.load()
+                        }
+                    },
+                    onStartTask = { task, assignment ->
+                        maintenanceViewModel.startTask(
+                            task = task,
+                            managerId = currentProfile.id,
+                            assignment = assignment
+                        ) {
+                            bookingViewModel.load()
                         }
                     },
                     onUpdateTask = { task, status, report, photos ->
@@ -656,7 +674,11 @@ private fun AuthenticatedCondoTrack(
                                 null,
                                 "USER"
                             )
+                            bookingViewModel.load()
                         }
+                    },
+                    onDeleteTask = { task ->
+                        maintenanceViewModel.deleteTask(task)
                     },
                     onInitialRequestHandled = {
                         focusedMaintenanceRequestId = null
@@ -670,6 +692,8 @@ private fun AuthenticatedCondoTrack(
                     residentUnit = currentProfile.unitCode ?: "",
                     bookings = bookingState.bookings,
                     facilities = bookingState.facilities,
+                    facilityBlocks = bookingState.facilityBlocks,
+                    loading = bookingState.loading,
                     processingId = bookingState.processingId,
                     onBack = ::goBack,
                     onAddBooking = { booking ->
@@ -709,6 +733,9 @@ private fun AuthenticatedCondoTrack(
                                 "USER"
                             )
                         }
+                    },
+                    onDeleteBooking = { booking ->
+                        bookingViewModel.deleteBooking(booking, currentProfile.id)
                     },
                     onAddFacility = { name, symbol -> bookingViewModel.addFacility(name, symbol) },
                     onDeleteFacility = { bookingViewModel.deleteFacility(it) },
