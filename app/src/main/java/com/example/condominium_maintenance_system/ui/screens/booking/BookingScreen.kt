@@ -10,6 +10,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
@@ -102,6 +104,7 @@ fun BookingScreen(
     residentUnit: String,
     bookings: List<FacilityBooking>,
     facilities: List<Facility>,
+    processingId: String? = null,
     onBack: () -> Unit,
     onAddBooking: (FacilityBooking) -> Unit,
     onBookingAction: (FacilityBooking, String) -> Unit,
@@ -121,6 +124,8 @@ fun BookingScreen(
     var showAddFacility by remember { mutableStateOf(false) }
     var facilityToDelete by remember { mutableStateOf<Facility?>(null) }
     var showTimetable by remember { mutableStateOf(false) }
+    var bookingDetails by remember { mutableStateOf<FacilityBooking?>(null) }
+    var bookingDecision by remember { mutableStateOf<BookingDecision?>(null) }
     val myBookings = bookings
         .filter { it.unit == residentUnit }
         .sortedWith(compareBy({ it.date }, { it.startMinute }))
@@ -240,7 +245,9 @@ fun BookingScreen(
                     SectionTitle("My bookings")
                 }
                 items(myBookings) { booking ->
-                    CondoCard {
+                    CondoCard(
+                        modifier = Modifier.clickable { bookingDetails = booking }
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(booking.facility, style = MaterialTheme.typography.titleMedium)
@@ -279,7 +286,9 @@ fun BookingScreen(
                     SectionTitle("Booking requests", action = "View all") { onAction("All bookings opened.") }
                 }
                 items(bookings.filter { it.status == "Pending" }) { booking ->
-                    CondoCard {
+                    CondoCard(
+                        modifier = Modifier.clickable { bookingDetails = booking }
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(booking.facility, style = MaterialTheme.typography.titleMedium)
@@ -293,11 +302,15 @@ fun BookingScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { onBookingAction(booking, "Approved") }) {
+                            TextButton(onClick = {
+                                bookingDecision = BookingDecision(booking, "Approved")
+                            }) {
                                 Text("Approve")
                             }
                             TextButton(
-                                onClick = { onBookingAction(booking, "Rejected") },
+                                onClick = {
+                                    bookingDecision = BookingDecision(booking, "Rejected")
+                                },
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                             ) {
                                 Text("Reject")
@@ -312,7 +325,9 @@ fun BookingScreen(
                     SectionTitle("Approved bookings", action = "Calendar") { onAction("Approved facility calendar opened.") }
                 }
                 items(bookings.filter { it.status == "Approved" }) { booking ->
-                    CondoCard {
+                    CondoCard(
+                        modifier = Modifier.clickable { bookingDetails = booking }
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(booking.facility, style = MaterialTheme.typography.labelLarge)
@@ -355,6 +370,8 @@ fun BookingScreen(
             role = role,
             residentUnit = residentUnit,
             onDayChange = { selectDate(it) },
+            bookingProcessingId = processingId,
+            onBookingAction = onBookingAction,
             onDismiss = { showTimetable = false }
         )
     }
@@ -378,6 +395,51 @@ fun BookingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { bookingToCancel = null }) { Text("Keep booking") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+    bookingDetails?.let { booking ->
+        BookingDetailsDialog(
+            booking = booking,
+            onDismiss = { bookingDetails = null }
+        )
+    }
+    bookingDecision?.let { decision ->
+        val approving = decision.status == "Approved"
+        AlertDialog(
+            onDismissRequest = { bookingDecision = null },
+            title = {
+                Text(if (approving) "Approve this booking?" else "Reject this booking?")
+            },
+            text = {
+                Text(
+                    "${decision.booking.facility}\n" +
+                            "Unit ${decision.booking.unit}\n" +
+                            "${decision.booking.time}"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onBookingAction(decision.booking, decision.status)
+                        bookingDecision = null
+                    },
+                    colors = if (approving) {
+                        ButtonDefaults.textButtonColors()
+                    } else {
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    }
+                ) {
+                    Text(if (approving) "Confirm approval" else "Confirm rejection")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookingDecision = null }) {
+                    Text("Cancel")
+                }
             },
             shape = RoundedCornerShape(24.dp)
         )
@@ -413,6 +475,79 @@ fun BookingScreen(
                 TextButton(onClick = { facilityToDelete = null }) { Text("Keep facility") }
             },
             shape = RoundedCornerShape(24.dp)
+        )
+    }
+}
+
+private data class BookingDecision(
+    val booking: FacilityBooking,
+    val status: String
+)
+
+@Composable
+private fun BookingDetailsDialog(
+    booking: FacilityBooking,
+    onDismiss: () -> Unit
+) {
+    val dateLabel = dayLabel(booking.date)
+    val dayName = dateLabel.substringBefore(',').trim().ifBlank { "—" }
+    val dateText = dateLabel.substringAfter(',', "").trim().ifBlank { dateToIso(booking.date) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(booking.facility, style = MaterialTheme.typography.headlineSmall)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BookingDetailRow("Unit", booking.unit)
+                BookingDetailRow("Day", dayName)
+                BookingDetailRow("Date", dateText)
+                BookingDetailRow(
+                    "Time",
+                    timeRangeLabel(booking.startMinute, booking.endMinute)
+                        .takeIf { booking.startMinute < booking.endMinute }
+                        ?: booking.slot
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Status",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    StatusPill(booking.status, statusTone(booking.status))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun BookingDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(2f),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End
         )
     }
 }
@@ -922,6 +1057,8 @@ private fun TimetableDialog(
     role: UserRole,
     residentUnit: String,
     onDayChange: (Int) -> Unit,
+    bookingProcessingId: String?,
+    onBookingAction: (FacilityBooking, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val totalCells = (CLOSE_MINUTE - OPEN_MINUTE) / STEP_MINUTES
@@ -931,13 +1068,42 @@ private fun TimetableDialog(
     val verticalState = rememberScrollState()
     val surface = MaterialTheme.colorScheme.surface
     val lineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val density = LocalDensity.current
+    var selectedBooking by remember { mutableStateOf<FacilityBooking?>(null) }
+    var decisionToConfirm by remember { mutableStateOf<BookingDecision?>(null) }
+
+    LaunchedEffect(date, bookings, facilities, horizontalState.maxValue) {
+        val dayBookings = bookings.filter { it.date == date && it.occupiesSlot() }
+        val focusMinute = if (date == today) {
+            nowMinutes()
+        } else {
+            dayBookings.minOfOrNull { it.startMinute } ?: OPEN_MINUTE
+        }
+        val focusCell = ((focusMinute - OPEN_MINUTE) / STEP_MINUTES)
+            .coerceIn(0, (totalCells - 6).coerceAtLeast(0))
+        horizontalState.scrollTo(
+            with(density) { (CELL_WIDTH * focusCell).roundToPx() }
+        )
+
+        val firstBookedFacility = facilities.indexOfFirst { facility ->
+            dayBookings.any { it.facility == facility.name }
+        }
+        if (firstBookedFacility > 0) {
+            verticalState.scrollTo(
+                with(density) { (ROW_HEIGHT * firstBookedFacility).roundToPx() }
+            )
+        } else {
+            verticalState.scrollTo(0)
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -999,23 +1165,67 @@ private fun TimetableDialog(
                         EmptyStateCard("No facilities yet", "Facilities added by management will appear here.")
                     }
                 } else {
-                    Column(modifier = Modifier.weight(1f).verticalScroll(verticalState)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.width(NAME_COLUMN_WIDTH)) {
-                                Box(
+                            Box(
+                                modifier = Modifier
+                                    .width(NAME_COLUMN_WIDTH)
+                                    .height(HEADER_HEIGHT)
+                                    .background(surface)
+                                    .padding(start = 12.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    "Facility",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(HEADER_HEIGHT)
+                                    .clipToBounds()
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .offset { IntOffset(-horizontalState.value, 0) }
+                                        .width(gridWidth)
                                         .height(HEADER_HEIGHT)
                                         .background(surface)
-                                        .padding(start = 12.dp),
-                                    contentAlignment = Alignment.CenterStart
                                 ) {
-                                    Text(
-                                        "Facility",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    hours.forEach { hour ->
+                                        Box(
+                                            modifier = Modifier
+                                                .width(CELL_WIDTH * 2)
+                                                .fillMaxHeight()
+                                                .drawBehind {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(0f, 0f),
+                                                        Offset(0f, size.height),
+                                                        strokeWidth = 1f
+                                                    )
+                                                },
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            Text(
+                                                hour.toString().padStart(2, '0') + ":00",
+                                                modifier = Modifier.padding(start = 4.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(verticalState)
+                        ) {
+                            Column(modifier = Modifier.width(NAME_COLUMN_WIDTH)) {
                                 facilities.forEach { facility ->
                                     val symbolColor = paletteFor(facility.name).second
                                     Row(
@@ -1034,7 +1244,11 @@ private fun TimetableDialog(
                                             .padding(horizontal = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(facility.symbol, color = symbolColor, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            facility.symbol,
+                                            color = symbolColor,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             facility.name,
@@ -1046,44 +1260,188 @@ private fun TimetableDialog(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalState)) {
-                                Row(
-                                    modifier = Modifier
-                                        .width(gridWidth)
-                                        .height(HEADER_HEIGHT)
-                                        .background(surface)
-                                ) {
-                                    hours.forEach { hour ->
-                                        Box(
-                                            modifier = Modifier
-                                                .width(CELL_WIDTH * 2)
-                                                .fillMaxHeight()
-                                                .drawBehind {
-                                                    drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = 1f)
-                                                },
-                                            contentAlignment = Alignment.CenterStart
-                                        ) {
-                                            Text(
-                                                hour.toString().padStart(2, '0') + ":00",
-                                                modifier = Modifier.padding(start = 4.dp),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                Column(modifier = Modifier.width(gridWidth)) {
+                                    facilities.forEach { facility ->
+                                        TimetableRow(
+                                            bookings = bookings.filter {
+                                                it.facility == facility.name &&
+                                                        it.date == date &&
+                                                        it.occupiesSlot()
+                                            },
+                                            role = role,
+                                            residentUnit = residentUnit,
+                                            gridWidth = gridWidth,
+                                            totalCells = totalCells,
+                                            selectedBookingId = selectedBooking?.id,
+                                            onBookingClick = { selectedBooking = it }
+                                        )
                                     }
-                                }
-                                facilities.forEach { facility ->
-                                    TimetableRow(
-                                        bookings = bookings.filter {
-                                            it.facility == facility.name && it.date == date && it.occupiesSlot()
-                                        },
-                                        role = role,
-                                        residentUnit = residentUnit,
-                                        gridWidth = gridWidth,
-                                        totalCells = totalCells
-                                    )
                                 }
                             }
                         }
+                    }
+                }
+                }
+
+                selectedBooking?.let { booking ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.34f))
+                            .clickable { selectedBooking = null }
+                    )
+                    TimetableBookingPanel(
+                        booking = booking,
+                        role = role,
+                        processing = bookingProcessingId == booking.id,
+                        onClose = { selectedBooking = null },
+                        onDecision = { status ->
+                            decisionToConfirm = BookingDecision(booking, status)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    )
+                }
+            }
+        }
+    }
+
+    decisionToConfirm?.let { decision ->
+        val approving = decision.status == "Approved"
+        AlertDialog(
+            onDismissRequest = { decisionToConfirm = null },
+            title = {
+                Text(if (approving) "Approve this booking?" else "Reject this booking?")
+            },
+            text = {
+                Text(
+                    "${decision.booking.facility}\n" +
+                            "Unit ${decision.booking.unit}\n" +
+                            "${decision.booking.time}"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onBookingAction(decision.booking, decision.status)
+                        decisionToConfirm = null
+                    },
+                    colors = if (approving) {
+                        ButtonDefaults.textButtonColors()
+                    } else {
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    }
+                ) {
+                    Text(if (approving) "Confirm approval" else "Confirm rejection")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { decisionToConfirm = null }) { Text("Cancel") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun TimetableBookingPanel(
+    booking: FacilityBooking,
+    role: UserRole,
+    processing: Boolean,
+    onClose: () -> Unit,
+    onDecision: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dateLabel = dayLabel(booking.date)
+    val dayName = dateLabel.substringBefore(',').trim().ifBlank { "—" }
+    val dateText = dateLabel.substringAfter(',', "").trim().ifBlank { dateToIso(booking.date) }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 18.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        booking.facility,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Booking details",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clickable(onClick = onClose),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Glyph(
+                            GlyphType.CLOSE,
+                            MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+            BookingDetailRow("Unit", booking.unit)
+            BookingDetailRow("Day", dayName)
+            BookingDetailRow("Date", dateText)
+            BookingDetailRow(
+                "Time",
+                timeRangeLabel(booking.startMinute, booking.endMinute)
+                    .takeIf { booking.startMinute < booking.endMinute }
+                    ?: booking.slot
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Status",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                StatusPill(booking.status, statusTone(booking.status))
+            }
+            if (role == UserRole.MANAGEMENT && booking.status == "Pending") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(
+                        enabled = !processing,
+                        onClick = { onDecision("Rejected") },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(if (processing) "Updating…" else "Reject")
+                    }
+                    TextButton(
+                        enabled = !processing,
+                        onClick = { onDecision("Approved") }
+                    ) {
+                        Text("Approve")
                     }
                 }
             }
@@ -1097,7 +1455,9 @@ private fun TimetableRow(
     role: UserRole,
     residentUnit: String,
     gridWidth: Dp,
-    totalCells: Int
+    totalCells: Int,
+    selectedBookingId: String?,
+    onBookingClick: (FacilityBooking) -> Unit
 ) {
     val lineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val hourLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
@@ -1125,6 +1485,7 @@ private fun TimetableRow(
             if (end > start) {
                 val (blockColor, textColor) = blockColors(booking.status)
                 val mine = booking.unit == residentUnit
+                val selected = booking.id == selectedBookingId
                 val shape = RoundedCornerShape(8.dp)
                 Box(
                     modifier = Modifier
@@ -1133,8 +1494,11 @@ private fun TimetableRow(
                         .fillMaxHeight()
                         .padding(2.dp)
                         .background(blockColor, shape)
+                        .clickable { onBookingClick(booking) }
                         .then(
-                            if (mine && role == UserRole.RESIDENT) {
+                            if (selected) {
+                                Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
+                            } else if (mine && role == UserRole.RESIDENT) {
                                 Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
                             } else {
                                 Modifier
@@ -1143,11 +1507,7 @@ private fun TimetableRow(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        when {
-                            role == UserRole.MANAGEMENT -> booking.unit
-                            mine -> "You"
-                            else -> "Booked"
-                        },
+                        booking.unit,
                         modifier = Modifier.padding(horizontal = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = textColor,

@@ -611,6 +611,7 @@ private fun AuthenticatedCondoTrack(
                     residentUnit = currentProfile.unitCode ?: "",
                     bookings = bookingState.bookings,
                     facilities = bookingState.facilities,
+                    processingId = bookingState.processingId,
                     onBack = ::goBack,
                     onAddBooking = { booking ->
                         bookingViewModel.add(currentProfile, booking) {
