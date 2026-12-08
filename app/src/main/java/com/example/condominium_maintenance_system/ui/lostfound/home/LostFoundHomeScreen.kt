@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.community
+package com.example.condominium_maintenance_system.ui.lostfound.home
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
