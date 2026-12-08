@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.BillingRepository
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
-import com.example.condominium_maintenance_system.ui.PaymentRecord
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.PaymentRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

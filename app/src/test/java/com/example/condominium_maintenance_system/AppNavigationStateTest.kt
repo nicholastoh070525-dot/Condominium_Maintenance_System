@@ -1,8 +1,8 @@
 package com.example.condominium_maintenance_system
 
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
-import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.navigation.AppNavigationState
+import com.example.condominium_maintenance_system.navigation.VisitorParkingTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -37,13 +37,13 @@ import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.CardPaymentFields
 import com.example.condominium_maintenance_system.data.model.CardPaymentRules
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.InfoBanner
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.GlyphType
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import java.util.Calendar
 

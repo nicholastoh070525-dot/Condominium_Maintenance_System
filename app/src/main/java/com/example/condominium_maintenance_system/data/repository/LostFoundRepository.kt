@@ -5,10 +5,10 @@ import com.example.condominium_maintenance_system.data.model.LostFoundItemRow
 import com.example.condominium_maintenance_system.data.model.NewLostFoundCommentPayload
 import com.example.condominium_maintenance_system.data.model.NewLostFoundItemPayload
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
-import com.example.condominium_maintenance_system.ui.LostFoundComment
-import com.example.condominium_maintenance_system.ui.LostFoundItem
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.LostFoundComment
+import com.example.condominium_maintenance_system.data.model.LostFoundItem
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 import io.github.jan.supabase.postgrest.from
 
 private const val ITEM_TABLE = "condotrack_lost_found_items"

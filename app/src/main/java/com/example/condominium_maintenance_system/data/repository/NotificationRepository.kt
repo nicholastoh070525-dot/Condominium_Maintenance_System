@@ -10,11 +10,11 @@ import com.example.condominium_maintenance_system.data.model.NewCommunityAnnounc
 import com.example.condominium_maintenance_system.data.model.NewCondoNotificationPayload
 import com.example.condominium_maintenance_system.data.model.NotificationEventPayload
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
-import com.example.condominium_maintenance_system.ui.CondoNotification
-import com.example.condominium_maintenance_system.ui.NotificationCategory
-import com.example.condominium_maintenance_system.ui.UserProfile
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.data.model.CommunityAnnouncement
+import com.example.condominium_maintenance_system.data.model.CondoNotification
+import com.example.condominium_maintenance_system.data.model.NotificationCategory
+import com.example.condominium_maintenance_system.data.model.UserProfile
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.from
@@ -23,6 +23,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import com.example.condominium_maintenance_system.data.model.UserRole
 
 class NotificationRepository {
     private val client
@@ -180,7 +181,7 @@ class NotificationRepository {
         body: String,
         pinned: Boolean
     ): CommunityAnnouncement {
-        require(profile.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT) {
+        require(profile.role == com.example.condominium_maintenance_system.data.model.UserRole.MANAGEMENT) {
             "Only management can publish announcements."
         }
         require(title.trim().length <= ContentLimits.ANNOUNCEMENT_TITLE) {

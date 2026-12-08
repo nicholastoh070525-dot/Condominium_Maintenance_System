@@ -9,13 +9,13 @@ import com.example.condominium_maintenance_system.data.model.MaintenanceTaskRow
 import com.example.condominium_maintenance_system.data.model.NewMaintenanceRequestPayload
 import com.example.condominium_maintenance_system.data.model.NewMaintenanceTaskPayload
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
-import com.example.condominium_maintenance_system.ui.MaintenanceRequest
-import com.example.condominium_maintenance_system.ui.MaintenanceRequestDraft
-import com.example.condominium_maintenance_system.ui.MaintenanceRequestUpdate
-import com.example.condominium_maintenance_system.ui.MaintenanceTask
-import com.example.condominium_maintenance_system.ui.MaintenanceTaskDraft
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequestDraft
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequestUpdate
+import com.example.condominium_maintenance_system.data.model.MaintenanceTask
+import com.example.condominium_maintenance_system.data.model.MaintenanceTaskDraft
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
 import java.text.SimpleDateFormat
@@ -23,6 +23,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import com.example.condominium_maintenance_system.data.model.MaintenanceTaskAssignment
+import com.example.condominium_maintenance_system.data.model.BookingBlockScope
 
 private const val REQUESTS_TABLE = "condotrack_maintenance_requests"
 private const val TASKS_TABLE = "condotrack_maintenance_tasks"
@@ -235,7 +237,7 @@ class MaintenanceRepository {
         require(draft.vendorName.orEmpty().trim().length <= ContentLimits.MAINTENANCE_TECHNICIAN) {
             "Technician or vendor name must not exceed ${ContentLimits.MAINTENANCE_TECHNICIAN} characters."
         }
-        if (draft.bookingBlockScope == com.example.condominium_maintenance_system.ui.BookingBlockScope.FACILITY) {
+        if (draft.bookingBlockScope == com.example.condominium_maintenance_system.data.model.BookingBlockScope.FACILITY) {
             require(!draft.facilityId.isNullOrBlank()) {
                 "Choose the facility affected by this maintenance task."
             }
@@ -252,7 +254,7 @@ class MaintenanceRepository {
                 vendorName = draft.vendorName?.trim()?.takeIf(String::isNotBlank),
                 bookingBlockScope = draft.bookingBlockScope.name,
                 facilityId = draft.facilityId.takeIf {
-                    draft.bookingBlockScope == com.example.condominium_maintenance_system.ui.BookingBlockScope.FACILITY
+                    draft.bookingBlockScope == com.example.condominium_maintenance_system.data.model.BookingBlockScope.FACILITY
                 }
             )
         )
@@ -261,7 +263,7 @@ class MaintenanceRepository {
     suspend fun startTask(
         taskId: String,
         currentManagerId: String,
-        assignment: com.example.condominium_maintenance_system.ui.MaintenanceTaskAssignment
+        assignment: com.example.condominium_maintenance_system.data.model.MaintenanceTaskAssignment
     ) {
         require(assignment.assigneeId.isNotBlank()) { "Choose the manager responsible for this task." }
         require(assignment.assigneeName.isNotBlank()) { "The assigned manager could not be loaded." }
@@ -449,7 +451,7 @@ class MaintenanceRepository {
         report = report,
         vendorName = vendorName,
         photoUrls = photoUrls,
-        bookingBlockScope = com.example.condominium_maintenance_system.ui.BookingBlockScope.fromDatabase(
+        bookingBlockScope = com.example.condominium_maintenance_system.data.model.BookingBlockScope.fromDatabase(
             bookingBlockScope
         ),
         facilityId = facilityId,

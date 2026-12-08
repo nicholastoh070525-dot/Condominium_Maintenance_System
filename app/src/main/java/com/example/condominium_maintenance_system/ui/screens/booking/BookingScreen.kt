@@ -18,9 +18,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.condominium_maintenance_system.ui.*
 import com.example.condominium_maintenance_system.ui.components.*
-import com.example.condominium_maintenance_system.ui.screens.common.*
+import com.example.condominium_maintenance_system.ui.components.*
 import com.example.condominium_maintenance_system.ui.theme.*
 import java.util.Calendar
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.BookingBlockScope
+import com.example.condominium_maintenance_system.data.model.FacilityBlock
+import com.example.condominium_maintenance_system.data.model.FacilityBooking
+import com.example.condominium_maintenance_system.data.model.Facility
+import com.example.condominium_maintenance_system.data.model.formatMinutes
+import com.example.condominium_maintenance_system.data.model.occupiesSlot
+import com.example.condominium_maintenance_system.data.model.overlaps
+import com.example.condominium_maintenance_system.data.model.timeRangeLabel
 
 // The calendar can go forward up to December of this year
 private const val LAST_YEAR = 2100

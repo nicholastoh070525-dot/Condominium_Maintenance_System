@@ -54,13 +54,13 @@ import com.example.condominium_maintenance_system.data.model.FullNameRules
 import com.example.condominium_maintenance_system.data.model.PasswordRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.VerificationCodeRules
-import com.example.condominium_maintenance_system.ui.RegistrationDraft
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.RegistrationDraft
+import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
-import com.example.condominium_maintenance_system.ui.screens.common.BrandLockup
+import com.example.condominium_maintenance_system.ui.components.BrandLockup
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
 import kotlinx.coroutines.delay

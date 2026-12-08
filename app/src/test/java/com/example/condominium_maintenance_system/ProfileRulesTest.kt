@@ -2,7 +2,7 @@ package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.UserRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

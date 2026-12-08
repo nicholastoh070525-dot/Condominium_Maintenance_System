@@ -45,12 +45,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.VisitorDateTimeRules
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 
 @Composable

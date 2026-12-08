@@ -3,8 +3,8 @@ package com.example.condominium_maintenance_system.data.repository
 import com.example.condominium_maintenance_system.data.model.NewVisitorPayload
 import com.example.condominium_maintenance_system.data.model.VisitorRow
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import io.github.jan.supabase.postgrest.from
 import java.text.SimpleDateFormat
 import java.util.Date

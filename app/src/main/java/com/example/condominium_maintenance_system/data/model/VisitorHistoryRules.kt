@@ -1,6 +1,6 @@
 package com.example.condominium_maintenance_system.data.model
 
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 
 object VisitorHistoryRules {
     fun active(visitors: List<VisitorRequest>): List<VisitorRequest> =

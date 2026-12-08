@@ -7,9 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
-import com.example.condominium_maintenance_system.ui.ProfileUpdateDraft
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.ProfileUpdateDraft
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

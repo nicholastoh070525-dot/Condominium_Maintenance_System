@@ -7,10 +7,10 @@ import com.example.condominium_maintenance_system.data.model.ProfileRow
 import com.example.condominium_maintenance_system.data.model.UnitRow
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
-import com.example.condominium_maintenance_system.ui.RegistrationDraft
-import com.example.condominium_maintenance_system.ui.UnitAvailability
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.RegistrationDraft
+import com.example.condominium_maintenance_system.data.model.UnitAvailability
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
 import java.util.UUID

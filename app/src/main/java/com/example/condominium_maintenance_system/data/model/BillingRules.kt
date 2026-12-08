@@ -1,10 +1,10 @@
 package com.example.condominium_maintenance_system.data.model
 
-import com.example.condominium_maintenance_system.ui.BillableUnit
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.BillingScope
-import com.example.condominium_maintenance_system.ui.BillingScopeMode
-import com.example.condominium_maintenance_system.ui.ManagementBill
+import com.example.condominium_maintenance_system.data.model.BillableUnit
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.data.model.BillingScope
+import com.example.condominium_maintenance_system.data.model.BillingScopeMode
+import com.example.condominium_maintenance_system.data.model.ManagementBill
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale

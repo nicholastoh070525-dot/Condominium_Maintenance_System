@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.home
+package com.example.condominium_maintenance_system.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,14 +49,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.CommunityAnnouncement
-import com.example.condominium_maintenance_system.ui.FacilityBooking
-import com.example.condominium_maintenance_system.ui.MaintenanceRequest
-import com.example.condominium_maintenance_system.ui.MaintenanceTask
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
-import com.example.condominium_maintenance_system.ui.occupiesSlot
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.data.model.CommunityAnnouncement
+import com.example.condominium_maintenance_system.data.model.FacilityBooking
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
+import com.example.condominium_maintenance_system.data.model.MaintenanceTask
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.occupiesSlot
 import com.example.condominium_maintenance_system.ui.components.Avatar
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
@@ -65,7 +65,7 @@ import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementCard
 import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementDetailDialog
-import com.example.condominium_maintenance_system.ui.screens.common.BrandMark
+import com.example.condominium_maintenance_system.ui.components.BrandMark
 import com.example.condominium_maintenance_system.ui.theme.BlueBright
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Coral

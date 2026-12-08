@@ -1,8 +1,8 @@
 package com.example.condominium_maintenance_system.data.local
 
 import android.content.Context
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 
 class AuthSessionStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(

@@ -1,9 +1,9 @@
 package com.example.condominium_maintenance_system.data.model
 
-import com.example.condominium_maintenance_system.ui.FacilityBooking
-import com.example.condominium_maintenance_system.ui.MaintenanceRequest
-import com.example.condominium_maintenance_system.ui.ManagementBill
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.FacilityBooking
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
+import com.example.condominium_maintenance_system.data.model.ManagementBill
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 
 object ManagementOverviewRules {
     fun pendingCount(

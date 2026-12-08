@@ -9,8 +9,8 @@ import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
 import com.example.condominium_maintenance_system.data.repository.RegistrationStartResult
-import com.example.condominium_maintenance_system.ui.RegistrationDraft
-import com.example.condominium_maintenance_system.ui.UserProfile
+import com.example.condominium_maintenance_system.data.model.RegistrationDraft
+import com.example.condominium_maintenance_system.data.model.UserProfile
 import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
+import com.example.condominium_maintenance_system.data.model.UserRole
 
 private const val NO_NETWORK_MESSAGE =
     SessionRestoreRules.NO_NETWORK_MESSAGE
@@ -273,7 +274,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val userId = authRepository.currentUserId() ?: return@launch
             val profile = profileRepository.getProfile(userId) ?: return@launch
             val authEmail = authRepository.currentEmail()
-            val synced = if (profile.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT &&
+            val synced = if (profile.role == com.example.condominium_maintenance_system.data.model.UserRole.MANAGEMENT &&
                 authEmail != null && authEmail != profile.email
             ) {
                 profileRepository.syncManagementEmail(userId, authEmail) ?: profile
@@ -360,7 +361,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         val stored = remoteResult.getOrNull()
             ?: return SessionRestoreResult(profile = null, error = null)
         val authEmail = authRepository.currentEmail()
-        val synced = if (stored.role == com.example.condominium_maintenance_system.ui.UserRole.MANAGEMENT &&
+        val synced = if (stored.role == com.example.condominium_maintenance_system.data.model.UserRole.MANAGEMENT &&
             authEmail != null && stored.email != authEmail
         ) {
             runCatching { profileRepository.syncManagementEmail(userId, authEmail) }

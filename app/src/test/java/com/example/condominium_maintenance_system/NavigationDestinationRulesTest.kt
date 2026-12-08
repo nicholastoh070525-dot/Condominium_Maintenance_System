@@ -1,8 +1,8 @@
 package com.example.condominium_maintenance_system
 
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.UserRole
-import com.example.condominium_maintenance_system.ui.navigation.NavigationDestinationRules
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.navigation.NavigationDestinationRules
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

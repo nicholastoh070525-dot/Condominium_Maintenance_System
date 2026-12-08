@@ -13,14 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.VisitorHistoryRules
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.SlidingSegmentedControl
-import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.navigation.VisitorParkingTab
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 
 @Composable
 fun VisitorParkingScreen(
@@ -116,4 +116,3 @@ fun VisitorParkingScreen(
         VehiclePassDialog(pass = it, onDismiss = onClosePass)
     }
 }
-

@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui
+package com.example.condominium_maintenance_system.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -48,9 +48,9 @@ import com.example.condominium_maintenance_system.data.repository.NotificationRe
 import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
-import com.example.condominium_maintenance_system.ui.navigation.AppNavigationState
-import com.example.condominium_maintenance_system.ui.navigation.NavigationDestinationRules
-import com.example.condominium_maintenance_system.ui.navigation.VisitorParkingTab
+import com.example.condominium_maintenance_system.navigation.AppNavigationState
+import com.example.condominium_maintenance_system.navigation.NavigationDestinationRules
+import com.example.condominium_maintenance_system.navigation.VisitorParkingTab
 import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
 import com.example.condominium_maintenance_system.ui.screens.account.AddVisitorScreen
 import com.example.condominium_maintenance_system.ui.screens.account.ApprovedOutcomesScreen
@@ -70,7 +70,7 @@ import com.example.condominium_maintenance_system.ui.screens.billing.PaymentRevi
 import com.example.condominium_maintenance_system.ui.screens.billing.PaymentReceiptScreen
 import com.example.condominium_maintenance_system.ui.screens.booking.BookingScreen
 import com.example.condominium_maintenance_system.ui.screens.community.CommunityScreen
-import com.example.condominium_maintenance_system.ui.screens.home.HomeScreen
+import com.example.condominium_maintenance_system.ui.home.HomeScreen
 import com.example.condominium_maintenance_system.ui.screens.notifications.NotificationHistoryScreen
 import com.example.condominium_maintenance_system.ui.screens.requests.NewRequestScreen
 import com.example.condominium_maintenance_system.ui.screens.requests.RequestSubmittedDialog
@@ -88,6 +88,13 @@ import com.example.condominium_maintenance_system.ui.viewmodel.NotificationViewM
 import com.example.condominium_maintenance_system.ui.viewmodel.ProfileViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.VisitorViewModel
 import kotlinx.coroutines.launch
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequestDraft
+import com.example.condominium_maintenance_system.data.model.NotificationCategory
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.BillingScopeMode
+import com.example.condominium_maintenance_system.data.model.BillingScope
+import com.example.condominium_maintenance_system.data.model.UserProfile
 
 private val appNavigationStateSaver = listSaver<AppNavigationState, String>(
     save = { state ->
@@ -111,7 +118,7 @@ private val appNavigationStateSaver = listSaver<AppNavigationState, String>(
 )
 
 @Composable
-fun CondoTrackApp(
+fun AppNavGraph(
     notificationsEnabled: Boolean = true,
     darkMode: Boolean = false,
     onNotificationsChanged: (Boolean) -> Unit = {},
@@ -454,7 +461,7 @@ private fun AuthenticatedCondoTrack(
                     AppDestination.BILL_RECEIPT
                 )
             ) {
-                CondoBottomNavigation(
+                CondoBottomBar(
                     role = role,
                     current = destination,
                     onNavigate = ::navigateTab
@@ -997,8 +1004,8 @@ private fun AuthenticatedCondoTrack(
                     onMonthSelected = managementBillingViewModel::selectMonth,
                     onIssue = { amount, dueDate ->
                         managementBillingViewModel.issueBills(
-                            scope = com.example.condominium_maintenance_system.ui.BillingScope(
-                                mode = com.example.condominium_maintenance_system.ui.BillingScopeMode.ALL
+                            scope = com.example.condominium_maintenance_system.data.model.BillingScope(
+                                mode = com.example.condominium_maintenance_system.data.model.BillingScopeMode.ALL
                             ),
                             amountText = amount,
                             dueDateText = dueDate
@@ -1184,75 +1191,6 @@ private fun LoadingScreen() {
                 modifier = Modifier.padding(top = 14.dp),
                 style = MaterialTheme.typography.labelLarge
             )
-        }
-    }
-}
-
-@Composable
-private fun CondoBottomNavigation(
-    role: UserRole,
-    current: AppDestination,
-    onNavigate: (AppDestination) -> Unit
-) {
-    val items = when (role) {
-        UserRole.RESIDENT -> listOf(
-            NavItem(AppDestination.HOME, "Home") to GlyphType.HOME,
-            NavItem(AppDestination.MAINTENANCE, "Requests") to GlyphType.LIST,
-            NavItem(AppDestination.BOOKINGS, "Bookings") to GlyphType.CALENDAR,
-            NavItem(AppDestination.LOST_FOUND, "Community") to GlyphType.PEOPLE,
-            NavItem(AppDestination.ACCESS, "Account") to GlyphType.ACCOUNT
-        )
-
-        UserRole.MANAGEMENT -> listOf(
-            NavItem(AppDestination.HOME, "Home") to GlyphType.HOME,
-            NavItem(AppDestination.MAINTENANCE, "Work") to GlyphType.WORK,
-            NavItem(AppDestination.BOOKINGS, "Booking") to GlyphType.CALENDAR,
-            NavItem(AppDestination.BILLING, "Bills") to GlyphType.CARD,
-            NavItem(AppDestination.ACCESS, "Profile") to GlyphType.ACCOUNT
-        )
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding(),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 12.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            items.forEach { (item, glyph) ->
-                val selected = current == item.destination
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(15.dp))
-                        .clickable { onNavigate(item.destination) }
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
-                            else Color.Transparent
-                        )
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Glyph(
-                        glyph,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = if (selected) 2.4.dp else 1.8.dp
-                    )
-                    Text(
-                        item.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-            }
         }
     }
 }

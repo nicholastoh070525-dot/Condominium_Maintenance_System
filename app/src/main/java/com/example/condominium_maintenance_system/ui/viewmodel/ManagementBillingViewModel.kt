@@ -6,10 +6,10 @@ import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.BillingRepository
-import com.example.condominium_maintenance_system.ui.BillIssueResult
-import com.example.condominium_maintenance_system.ui.BillableUnit
-import com.example.condominium_maintenance_system.ui.BillingScope
-import com.example.condominium_maintenance_system.ui.ManagementBill
+import com.example.condominium_maintenance_system.data.model.BillIssueResult
+import com.example.condominium_maintenance_system.data.model.BillableUnit
+import com.example.condominium_maintenance_system.data.model.BillingScope
+import com.example.condominium_maintenance_system.data.model.ManagementBill
 import java.util.Calendar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

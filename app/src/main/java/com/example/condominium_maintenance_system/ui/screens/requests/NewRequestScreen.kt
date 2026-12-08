@@ -60,7 +60,7 @@ import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.InfoBanner
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.CondoTextField
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.SuccessPale

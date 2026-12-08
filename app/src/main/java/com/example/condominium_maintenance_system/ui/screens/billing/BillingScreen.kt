@@ -36,8 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.BillingSelectionRules
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
-import com.example.condominium_maintenance_system.ui.PaymentRecord
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.PaymentRecord
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
@@ -48,7 +48,7 @@ import com.example.condominium_maintenance_system.ui.components.PrimaryActionBut
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.SlidingSegmentedControl
 import com.example.condominium_maintenance_system.ui.components.StatusPill
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.SuccessPale

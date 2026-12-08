@@ -66,10 +66,10 @@ import com.example.condominium_maintenance_system.data.model.AvatarPresetRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.data.model.UnitSelection
-import com.example.condominium_maintenance_system.ui.ProfileUpdateDraft
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.ProfileUpdateDraft
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.Avatar
 import com.example.condominium_maintenance_system.ui.components.AvatarPresetOptions
 import com.example.condominium_maintenance_system.ui.components.CondoCard
@@ -84,13 +84,14 @@ import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.components.avatarPhotoFromStorage
 import com.example.condominium_maintenance_system.ui.components.avatarPresetFromStorage
-import com.example.condominium_maintenance_system.ui.screens.common.ScreenHeader
+import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.BluePrimary
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import com.example.condominium_maintenance_system.ui.theme.accentContent
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
+import com.example.condominium_maintenance_system.data.model.Facility
 
 private val ApproveGreen = Color(0xFF218B55)
 private val RejectRed = Color(0xFFD63F32)

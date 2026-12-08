@@ -1,10 +1,10 @@
 package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.ManagementOverviewRules
-import com.example.condominium_maintenance_system.ui.FacilityBooking
-import com.example.condominium_maintenance_system.ui.MaintenanceRequest
-import com.example.condominium_maintenance_system.ui.ManagementBill
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.FacilityBooking
+import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
+import com.example.condominium_maintenance_system.data.model.ManagementBill
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

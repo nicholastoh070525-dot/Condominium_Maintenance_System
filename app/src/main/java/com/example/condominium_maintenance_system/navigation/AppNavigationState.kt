@@ -1,7 +1,7 @@
-package com.example.condominium_maintenance_system.ui.navigation
+package com.example.condominium_maintenance_system.navigation
 
-import com.example.condominium_maintenance_system.ui.AppDestination
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.data.model.UserRole
 
 enum class VisitorParkingTab(val label: String) {
     ACTIVE("Active"),

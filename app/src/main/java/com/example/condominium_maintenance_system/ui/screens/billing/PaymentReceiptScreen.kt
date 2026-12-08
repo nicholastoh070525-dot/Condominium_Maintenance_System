@@ -32,8 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.BillingRules
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
-import com.example.condominium_maintenance_system.ui.PaymentRecord
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.PaymentRecord
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.theme.Success

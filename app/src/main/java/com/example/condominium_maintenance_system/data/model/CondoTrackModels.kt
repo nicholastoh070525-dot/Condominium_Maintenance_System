@@ -1,7 +1,9 @@
-package com.example.condominium_maintenance_system.ui
+package com.example.condominium_maintenance_system.data.model
 
 import android.net.Uri
 import com.example.condominium_maintenance_system.data.model.UnitRules
+import com.example.condominium_maintenance_system.navigation.AppDestination
+import com.example.condominium_maintenance_system.ui.dayLabel
 
 enum class UserRole(val displayName: String, val initials: String) {
     RESIDENT("Resident", "AM"),
@@ -14,35 +16,6 @@ enum class UserRole(val displayName: String, val initials: String) {
     }
 }
 
-enum class AppDestination {
-    HOME,
-    ACCESS,
-    MAINTENANCE,
-    BOOKINGS,
-    LOST_FOUND,
-    ANNOUNCEMENTS,
-    BILLING,
-    BILL_CHECKOUT,
-    BILL_CARD_PAYMENT,
-    BILL_PAYMENT_REVIEW,
-    BILL_RECEIPT,
-    USER_DIRECTORY,
-    PENDING_ACTIONS,
-    APPROVED_OUTCOMES,
-    CREATE_BILLS,
-    NEW_REQUEST,
-    VISITOR_PARKING,
-    ADD_VISITOR,
-    VISITOR_DETAIL,
-    SETTINGS,
-    EDIT_PROFILE,
-    NOTIFICATIONS
-}
-
-data class NavItem(
-    val destination: AppDestination,
-    val label: String
-)
 
 data class VisitorRequest(
     val name: String,

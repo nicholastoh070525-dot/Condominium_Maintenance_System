@@ -1,7 +1,7 @@
 package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.BillingSelectionRules
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

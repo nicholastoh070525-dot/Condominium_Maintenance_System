@@ -1,6 +1,6 @@
 package com.example.condominium_maintenance_system.data.model
 
-import com.example.condominium_maintenance_system.ui.MaintenanceFee
+import com.example.condominium_maintenance_system.data.model.MaintenanceFee
 
 object BillingSelectionRules {
     fun outstandingBills(bills: List<MaintenanceFee>, today: String): List<MaintenanceFee> =

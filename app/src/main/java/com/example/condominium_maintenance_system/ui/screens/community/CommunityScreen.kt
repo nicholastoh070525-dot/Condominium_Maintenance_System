@@ -15,8 +15,12 @@ import androidx.compose.ui.unit.*
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.ui.*
 import com.example.condominium_maintenance_system.ui.components.*
-import com.example.condominium_maintenance_system.ui.screens.common.*
+import com.example.condominium_maintenance_system.ui.components.*
 import com.example.condominium_maintenance_system.ui.theme.*
+import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.LostFoundItem
+import com.example.condominium_maintenance_system.data.model.LostFoundComment
+import com.example.condominium_maintenance_system.data.model.UserProfile
 
 private enum class BoardFilter(val label: String) {
     ALL("All"),

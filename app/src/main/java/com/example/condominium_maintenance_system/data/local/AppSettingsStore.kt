@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.settings
+package com.example.condominium_maintenance_system.data.local
 
 import android.content.Context
 

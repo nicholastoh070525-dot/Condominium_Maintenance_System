@@ -1,7 +1,7 @@
 package com.example.condominium_maintenance_system
 
-import com.example.condominium_maintenance_system.ui.UserProfile
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.viewmodel.SessionRestoreRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

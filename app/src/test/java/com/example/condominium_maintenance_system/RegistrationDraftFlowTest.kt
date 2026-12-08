@@ -1,7 +1,7 @@
 package com.example.condominium_maintenance_system
 
-import com.example.condominium_maintenance_system.ui.RegistrationDraft
-import com.example.condominium_maintenance_system.ui.UserRole
+import com.example.condominium_maintenance_system.data.model.RegistrationDraft
+import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
 import com.example.condominium_maintenance_system.ui.viewmodel.clearRegistrationFlow
 import com.example.condominium_maintenance_system.ui.viewmodel.returnToRegistrationForm

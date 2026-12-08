@@ -1,6 +1,6 @@
 package com.example.condominium_maintenance_system.ui.viewmodel
 
-import com.example.condominium_maintenance_system.ui.UserProfile
+import com.example.condominium_maintenance_system.data.model.UserProfile
 
 internal data class SessionRestoreResult(
     val profile: UserProfile?,

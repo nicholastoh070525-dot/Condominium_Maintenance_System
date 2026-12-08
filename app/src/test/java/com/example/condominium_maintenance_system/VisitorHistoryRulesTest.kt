@@ -1,7 +1,7 @@
 package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.VisitorHistoryRules
-import com.example.condominium_maintenance_system.ui.VisitorRequest
+import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

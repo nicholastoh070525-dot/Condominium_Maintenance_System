@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.common
+package com.example.condominium_maintenance_system.ui.components
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
