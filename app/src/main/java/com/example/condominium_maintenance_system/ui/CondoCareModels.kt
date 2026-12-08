@@ -113,6 +113,7 @@ data class MaintenanceTask(
     val status: String,
     val notes: String? = null,
     val report: String? = null,
+    val photoUrls: List<String> = emptyList(),
     val createdAt: String? = null
 )
 

@@ -91,6 +91,8 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit,
     onAnnouncementRead: (CommunityAnnouncement) -> Unit,
     onDeleteAnnouncement: (CommunityAnnouncement) -> Unit = {},
+    onOpenMaintenanceRequest: ((String) -> Unit)? = null,
+    onOpenMaintenanceTask: ((String, String) -> Unit)? = null,
     onDrawerOpenChanged: (Boolean) -> Unit = {}
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -160,7 +162,8 @@ fun HomeScreen(
                     unpaidBillCount = unpaidBillCount,
                     pendingComplaintCount = pendingComplaintCount,
                     tasksToStartCount = tasksToStartCount,
-                    pendingApprovalCount = pendingApprovalCount
+                    pendingApprovalCount = pendingApprovalCount,
+                    onNavigate = navigate
                 )
             }
             item {
@@ -231,7 +234,23 @@ fun HomeScreen(
                         items(workQueue, key = { it.id }) { item ->
                             HomeWorkQueueCard(
                                 item = item,
-                                onClick = { navigate(item.destination) }
+                                onClick = {
+                                    when (item.kind) {
+                                        HomeWorkKind.REQUEST -> {
+                                            onOpenMaintenanceRequest?.invoke(item.targetId)
+                                                ?: navigate(item.destination)
+                                        }
+
+                                        HomeWorkKind.TASK -> {
+                                            onOpenMaintenanceTask?.invoke(
+                                                item.targetId,
+                                                item.taskStatus
+                                            ) ?: navigate(item.destination)
+                                        }
+
+                                        HomeWorkKind.BOOKING -> navigate(item.destination)
+                                    }
+                                }
                             )
                         }
                     }
@@ -626,7 +645,10 @@ private fun buildWorkQueue(
                 statusColor = Gold,
                 symbol = "✦",
                 symbolColor = Color(0xFFA05D49),
-                destination = AppDestination.MAINTENANCE
+                destination = AppDestination.MAINTENANCE,
+                kind = HomeWorkKind.TASK,
+                targetId = task.id,
+                taskStatus = MaintenanceRules.normalizeTaskStatus(task.status)
             )
         }
     val requestItems = requests
@@ -640,7 +662,10 @@ private fun buildWorkQueue(
                 statusColor = BlueBright,
                 symbol = "!",
                 symbolColor = Purple,
-                destination = AppDestination.MAINTENANCE
+                destination = AppDestination.MAINTENANCE,
+                kind = HomeWorkKind.REQUEST,
+                targetId = request.id,
+                taskStatus = ""
             )
         }
     val bookingItems = bookings
@@ -654,7 +679,10 @@ private fun buildWorkQueue(
                 statusColor = BlueBright,
                 symbol = "▣",
                 symbolColor = Color(0xFF315CC7),
-                destination = AppDestination.BOOKINGS
+                destination = AppDestination.BOOKINGS,
+                kind = HomeWorkKind.BOOKING,
+                targetId = booking.id,
+                taskStatus = ""
             )
         }
     return (taskItems.take(2) + requestItems.take(2) + bookingItems.take(2)).take(4)
@@ -668,8 +696,17 @@ private data class HomeWorkItem(
     val statusColor: Color,
     val symbol: String,
     val symbolColor: Color,
-    val destination: AppDestination
+    val destination: AppDestination,
+    val kind: HomeWorkKind,
+    val targetId: String,
+    val taskStatus: String
 )
+
+private enum class HomeWorkKind {
+    REQUEST,
+    TASK,
+    BOOKING
+}
 
 @Composable
 private fun HomeStatusPill(label: String, color: Color) {
@@ -776,7 +813,8 @@ private fun HomeOverviewHero(
     unpaidBillCount: Int,
     pendingComplaintCount: Int,
     tasksToStartCount: Int,
-    pendingApprovalCount: Int
+    pendingApprovalCount: Int,
+    onNavigate: (AppDestination) -> Unit
 ) {
     val management = profile.role == UserRole.MANAGEMENT
     Surface(
@@ -834,17 +872,30 @@ private fun HomeOverviewHero(
                     label = if (management) "Pending complaints" else "Open requests",
                     value = (if (management) pendingComplaintCount else openRequestCount).toString(),
                     modifier = Modifier.weight(1f),
-                    highlight = (if (management) pendingComplaintCount else openRequestCount) > 0
+                    highlight = (if (management) pendingComplaintCount else openRequestCount) > 0,
+                    onClick = { onNavigate(AppDestination.MAINTENANCE) }
                 )
                 OverviewMetric(
                     label = if (management) "Tasks to start" else "Bookings",
                     value = (if (management) tasksToStartCount else activeBookingCount).toString(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        onNavigate(
+                            if (management) AppDestination.MAINTENANCE
+                            else AppDestination.BOOKINGS
+                        )
+                    }
                 )
                 OverviewMetric(
                     label = if (management) "Approvals" else "Unpaid bills",
                     value = (if (management) pendingApprovalCount else unpaidBillCount).toString(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        onNavigate(
+                            if (management) AppDestination.PENDING_ACTIONS
+                            else AppDestination.BILLING
+                        )
+                    }
                 )
             }
         }
@@ -856,12 +907,21 @@ private fun OverviewMetric(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    highlight: Boolean = false
+    highlight: Boolean = false,
+    onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = if (highlight) Gold else Color.White.copy(alpha = 0.12f)
+        color = if (highlight) Gold else Color.White.copy(alpha = 0.12f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (highlight) {
+                BlueDeep.copy(alpha = 0.18f)
+            } else {
+                Color.White.copy(alpha = 0.14f)
+            }
+        )
     ) {
         Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) {
             Text(

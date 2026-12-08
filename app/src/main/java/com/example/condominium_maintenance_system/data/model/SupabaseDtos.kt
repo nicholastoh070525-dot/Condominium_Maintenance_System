@@ -192,6 +192,7 @@ data class MaintenanceTaskRow(
     val status: String,
     val notes: String? = null,
     val report: String? = null,
+    @SerialName("photo_urls") val photoUrls: List<String> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null
 )
 
