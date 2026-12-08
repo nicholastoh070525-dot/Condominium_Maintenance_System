@@ -13,11 +13,11 @@ import com.example.condominium_maintenance_system.data.model.PaymentRecord
 import com.example.condominium_maintenance_system.data.model.UserProfile
 import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.home.HomeScreen
-import com.example.condominium_maintenance_system.ui.screens.account.AccountScreen
-import com.example.condominium_maintenance_system.ui.screens.auth.AuthScreen
+import com.example.condominium_maintenance_system.ui.useraccess.home.AccountScreen
+import com.example.condominium_maintenance_system.ui.useraccess.activity.AuthScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillingScreen
 import com.example.condominium_maintenance_system.ui.theme.Condominium_Maintenance_SystemTheme
-import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
+import com.example.condominium_maintenance_system.ui.useraccess.AuthUiState
 @Preview(name = "Authentication", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun AuthPreview() {

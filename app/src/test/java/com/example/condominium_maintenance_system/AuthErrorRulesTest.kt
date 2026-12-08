@@ -1,6 +1,6 @@
 package com.example.condominium_maintenance_system
 
-import com.example.condominium_maintenance_system.ui.viewmodel.userMessage
+import com.example.condominium_maintenance_system.ui.useraccess.userMessage
 import java.net.ConnectException
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals

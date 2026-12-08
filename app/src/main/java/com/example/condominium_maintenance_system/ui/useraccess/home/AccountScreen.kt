@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.account
+package com.example.condominium_maintenance_system.ui.useraccess.home
 
 import android.content.ContentResolver
 import android.net.Uri

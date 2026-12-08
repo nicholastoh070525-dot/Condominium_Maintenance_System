@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.viewmodel
+package com.example.condominium_maintenance_system.ui.useraccess
 
 import android.content.ContentResolver
 import android.net.Uri

@@ -67,7 +67,10 @@ foreach ($name in $Module | Where-Object { $_ -ne 'shared' }) {
     foreach ($legacy in $expectation.Legacy) {
         $path = Join-Path $uiRoot $legacy
         if (Test-Path -LiteralPath $path) {
-            $errors.Add("Legacy package still exists: $path")
+            $legacyFiles = @(Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue)
+            if ($legacyFiles.Count -gt 0) {
+                $errors.Add("Legacy package still contains files: $path")
+            }
         }
     }
 }

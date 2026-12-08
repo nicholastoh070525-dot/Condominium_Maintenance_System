@@ -2,9 +2,9 @@ package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.RegistrationDraft
 import com.example.condominium_maintenance_system.data.model.UserRole
-import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
-import com.example.condominium_maintenance_system.ui.viewmodel.clearRegistrationFlow
-import com.example.condominium_maintenance_system.ui.viewmodel.returnToRegistrationForm
+import com.example.condominium_maintenance_system.ui.useraccess.AuthUiState
+import com.example.condominium_maintenance_system.ui.useraccess.clearRegistrationFlow
+import com.example.condominium_maintenance_system.ui.useraccess.returnToRegistrationForm
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

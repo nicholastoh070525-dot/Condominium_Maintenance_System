@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.auth
+package com.example.condominium_maintenance_system.ui.useraccess.activity
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,7 +62,7 @@ import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.components.BrandLockup
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.viewmodel.AuthUiState
+import com.example.condominium_maintenance_system.ui.useraccess.AuthUiState
 import kotlinx.coroutines.delay
 
 private const val OTP_RESEND_COOLDOWN_SECONDS = 30

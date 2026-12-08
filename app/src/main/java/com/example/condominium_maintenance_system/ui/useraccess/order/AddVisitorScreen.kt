@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
-package com.example.condominium_maintenance_system.ui.screens.account
+package com.example.condominium_maintenance_system.ui.useraccess.order
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

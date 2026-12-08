@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.account
+package com.example.condominium_maintenance_system.ui.useraccess.order
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +21,8 @@ import com.example.condominium_maintenance_system.ui.components.PrimaryActionBut
 import com.example.condominium_maintenance_system.ui.components.SlidingSegmentedControl
 import com.example.condominium_maintenance_system.navigation.VisitorParkingTab
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
+import com.example.condominium_maintenance_system.ui.useraccess.home.ResidentVisitorCard
+import com.example.condominium_maintenance_system.ui.useraccess.home.VehiclePassDialog
 
 @Composable
 fun VisitorParkingScreen(

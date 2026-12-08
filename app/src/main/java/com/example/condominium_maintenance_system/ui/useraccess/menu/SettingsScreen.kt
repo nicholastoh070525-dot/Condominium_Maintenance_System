@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.settings
+package com.example.condominium_maintenance_system.ui.useraccess.menu
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
