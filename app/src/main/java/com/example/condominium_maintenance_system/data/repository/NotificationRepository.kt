@@ -18,7 +18,11 @@ import com.example.condominium_maintenance_system.ui.UserProfile
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 class NotificationRepository {
     private val client
@@ -114,6 +118,15 @@ class NotificationRepository {
 
     suspend fun saveDeviceToken(token: String) {
         val userId = client.auth.currentUserOrNull()?.id ?: return
+        val claimed = runCatching {
+            client.postgrest.rpc(
+                function = CLAIM_DEVICE_TOKEN_FUNCTION,
+                parameters = DeviceTokenClaim(token)
+            )
+        }.isSuccess
+        if (claimed) return
+
+        // Fallback for projects that have not applied the token-claim migration yet.
         val existing = client.from(DEVICE_TOKENS_TABLE)
             .select {
                 filter { eq("token", token) }
@@ -252,8 +265,14 @@ class NotificationRepository {
     )
 }
 
+@Serializable
+private data class DeviceTokenClaim(
+    @SerialName("p_token") val token: String
+)
+
 private const val NOTIFICATIONS_TABLE = "condotrack_notifications"
 private const val DEVICE_TOKENS_TABLE = "condotrack_device_tokens"
 private const val ANNOUNCEMENTS_TABLE = "condotrack_announcements"
 private const val ANNOUNCEMENT_READS_TABLE = "condotrack_announcement_reads"
 private const val SEND_PUSH_FUNCTION = "send-push"
+private const val CLAIM_DEVICE_TOKEN_FUNCTION = "claim_condotrack_device_token"
