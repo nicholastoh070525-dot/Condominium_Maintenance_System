@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class BillingUiState(
     val bills: List<MaintenanceFee> = emptyList(),
@@ -30,6 +31,7 @@ class BillingViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(BillingUiState())
     val state: StateFlow<BillingUiState> = _state.asStateFlow()
+    private val paymentInFlight = AtomicBoolean(false)
 
     fun load(unitId: String) {
         if (!SupabaseProvider.isConfigured) return
@@ -53,26 +55,31 @@ class BillingViewModel(
         method: String,
         onSuccess: (PaymentRecord) -> Unit = {}
     ) {
+        if (!paymentInFlight.compareAndSet(false, true)) return
         viewModelScope.launch {
-            _state.update { it.copy(paying = true, error = null) }
-            runCatching { repository.payBill(bill, method) }
-                .onSuccess { payment ->
-                    _state.update {
-                        it.copy(
-                            paying = false,
-                            payments = listOf(payment) + it.payments,
-                            lastPayment = payment,
-                            message = "$method payment completed. Receipt ${payment.receiptNumber}."
-                        )
+            try {
+                _state.update { it.copy(paying = true, error = null) }
+                runCatching { repository.payBill(bill, method) }
+                    .onSuccess { payment ->
+                        _state.update {
+                            it.copy(
+                                paying = false,
+                                payments = listOf(payment) + it.payments,
+                                lastPayment = payment,
+                                message = "$method payment completed. Receipt ${payment.receiptNumber}."
+                            )
+                        }
+                        onSuccess(payment)
+                        load(unitId)
                     }
-                    onSuccess(payment)
-                    load(unitId)
-                }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(paying = false, error = error.userMessage("Payment failed."))
+                    .onFailure { error ->
+                        _state.update {
+                            it.copy(paying = false, error = error.userMessage("Payment failed."))
+                        }
                     }
-                }
+            } finally {
+                paymentInFlight.set(false)
+            }
         }
     }
 }

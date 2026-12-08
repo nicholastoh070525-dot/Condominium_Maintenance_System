@@ -32,6 +32,20 @@ class AppNavigationStateTest {
     }
 
     @Test
+    fun receiptBackReturnsToBillingAfterCardPaymentFlow() {
+        val state = AppNavigationState(AppDestination.HOME)
+            .navigateTo(AppDestination.ACCESS)
+            .navigateTo(AppDestination.BILLING)
+            .navigateTo(AppDestination.BILL_CHECKOUT)
+            .navigateTo(AppDestination.BILL_CARD_PAYMENT)
+            .navigateToReceipt()
+
+        val bills = state.goBack(AppDestination.HOME)
+        assertEquals(AppDestination.BILLING, bills.current)
+        assertEquals(AppDestination.ACCESS, bills.goBack(AppDestination.HOME).current)
+    }
+
+    @Test
     fun selectingBottomTabClearsPreviousScreenHistory() {
         val state = AppNavigationState(AppDestination.HOME)
             .navigateTo(AppDestination.ACCESS)
