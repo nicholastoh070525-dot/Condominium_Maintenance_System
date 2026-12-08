@@ -1,6 +1,7 @@
 package com.example.condominium_maintenance_system
 
 import com.example.condominium_maintenance_system.data.model.BillingRules
+import com.example.condominium_maintenance_system.ui.AppDestination
 import com.example.condominium_maintenance_system.ui.BillableUnit
 import com.example.condominium_maintenance_system.ui.BillingScope
 import com.example.condominium_maintenance_system.ui.BillingScopeMode
@@ -8,6 +9,7 @@ import com.example.condominium_maintenance_system.ui.ManagementBill
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +35,32 @@ class BillingRulesTest {
         assertTrue(BillingRules.isSupportedPaymentMethod("Maybank"))
         assertTrue(BillingRules.isSupportedPaymentMethod("RHB Bank"))
         assertTrue(BillingRules.isSupportedPaymentMethod("Hong Leong Bank"))
+    }
+
+    @Test
+    fun bankMethodsRequireCardDetailsButDuitNowDoesNot() {
+        assertFalse(BillingRules.requiresCardDetails("DuitNow"))
+        assertTrue(BillingRules.requiresCardDetails("Maybank"))
+        assertTrue(BillingRules.requiresCardDetails("RHB Bank"))
+        assertTrue(BillingRules.requiresCardDetails("Hong Leong Bank"))
+        assertTrue(BillingRules.requiresCardDetails("FPX online banking"))
+        assertFalse(BillingRules.requiresCardDetails("Unknown"))
+    }
+
+    @Test
+    fun confirmPaymentRoutesBankMethodsToCardEntryOnly() {
+        assertEquals(
+            AppDestination.BILL_CARD_PAYMENT,
+            BillingRules.paymentDestination("Maybank")
+        )
+        assertEquals(
+            AppDestination.BILL_CARD_PAYMENT,
+            BillingRules.paymentDestination("FPX online banking")
+        )
+        assertEquals(
+            AppDestination.BILL_PAYMENT_REVIEW,
+            BillingRules.paymentDestination("DuitNow")
+        )
     }
 
     @Test

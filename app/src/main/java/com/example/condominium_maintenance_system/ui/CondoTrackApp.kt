@@ -61,6 +61,7 @@ import com.example.condominium_maintenance_system.ui.screens.account.VisitorDeta
 import com.example.condominium_maintenance_system.ui.screens.account.VisitorParkingScreen
 import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementsScreen
 import com.example.condominium_maintenance_system.ui.screens.auth.AuthScreen
+import com.example.condominium_maintenance_system.ui.screens.billing.BillCardPaymentScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillCheckoutScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillingScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.CreateBillsScreen
@@ -363,6 +364,37 @@ private fun AuthenticatedCondoTrack(
         navigation = navigation.navigateToReceipt()
     }
 
+    fun processBillPayment(bill: MaintenanceFee, unitId: String, method: String) {
+        billingViewModel.pay(
+            bill = bill,
+            unitId = unitId,
+            method = method
+        ) { payment ->
+            emitNotification(
+                "PAYMENT_SUCCESS",
+                NotificationCategory.PAYMENT,
+                "Payment successful",
+                "${payment.amount} was received. Receipt ${payment.receiptNumber} is ready.",
+                AppDestination.BILLING,
+                currentProfile.id,
+                null,
+                "USER"
+            )
+            emitNotification(
+                "PAYMENT_RECEIVED_FOR_MANAGEMENT",
+                NotificationCategory.PAYMENT,
+                "Maintenance payment received",
+                "${currentProfile.unitCode ?: "A resident"} paid ${payment.amount}.",
+                AppDestination.BILLING,
+                null,
+                "MANAGEMENT",
+                "ROLE"
+            )
+            selectedReceiptNumber = payment.receiptNumber
+            navigateToReceipt()
+        }
+    }
+
     BackHandler(enabled = destination != rootDestination || homeDrawerOpen) {
         if (homeDrawerOpen) {
             homeDrawerOpen = false
@@ -408,6 +440,7 @@ private fun AuthenticatedCondoTrack(
                     AppDestination.CREATE_BILLS,
                     AppDestination.VISITOR_DETAIL,
                     AppDestination.BILL_CHECKOUT,
+                    AppDestination.BILL_CARD_PAYMENT,
                     AppDestination.BILL_PAYMENT_REVIEW,
                     AppDestination.BILL_RECEIPT
                 )
@@ -765,10 +798,36 @@ private fun AuthenticatedCondoTrack(
                             paying = billingState.paying,
                             onBack = ::goBack,
                             onMethodSelected = { selectedPaymentMethod = it },
-                            onConfirm = { navigate(AppDestination.BILL_PAYMENT_REVIEW) }
+                            onConfirm = {
+                                navigate(BillingRules.paymentDestination(selectedPaymentMethod))
+                            }
                         )
                     } else {
                         LaunchedEffect(Unit) { replaceDestination(AppDestination.BILLING) }
+                    }
+                }
+
+                AppDestination.BILL_CARD_PAYMENT -> {
+                    val unitId = currentProfile.unitId
+                    val bill = billingState.bills.firstOrNull {
+                        it.id == selectedBillId && !it.status.equals("PAID", ignoreCase = true)
+                    }
+                    if (bill != null &&
+                        unitId != null &&
+                        BillingRules.requiresCardDetails(selectedPaymentMethod)
+                    ) {
+                        BillCardPaymentScreen(
+                            bill = bill,
+                            unitCode = currentProfile.unitCode ?: "",
+                            paymentMethod = selectedPaymentMethod,
+                            processing = billingState.paying,
+                            onBack = ::goBack,
+                            onPay = {
+                                processBillPayment(bill, unitId, selectedPaymentMethod)
+                            }
+                        )
+                    } else {
+                        LaunchedEffect(Unit) { replaceDestination(AppDestination.BILL_CHECKOUT) }
                     }
                 }
 
@@ -788,34 +847,7 @@ private fun AuthenticatedCondoTrack(
                             processing = billingState.paying,
                             onBack = ::goBack,
                             onProcessPayment = {
-                                billingViewModel.pay(
-                                    bill = bill,
-                                    unitId = unitId,
-                                    method = selectedPaymentMethod
-                                ) { payment ->
-                                    emitNotification(
-                                        "PAYMENT_SUCCESS",
-                                        NotificationCategory.PAYMENT,
-                                        "Payment successful",
-                                        "${payment.amount} was received. Receipt ${payment.receiptNumber} is ready.",
-                                        AppDestination.BILLING,
-                                        currentProfile.id,
-                                        null,
-                                        "USER"
-                                    )
-                                    emitNotification(
-                                        "PAYMENT_RECEIVED_FOR_MANAGEMENT",
-                                        NotificationCategory.PAYMENT,
-                                        "Maintenance payment received",
-                                        "${currentProfile.unitCode ?: "A resident"} paid ${payment.amount}.",
-                                        AppDestination.BILLING,
-                                        null,
-                                        "MANAGEMENT",
-                                        "ROLE"
-                                    )
-                                    selectedReceiptNumber = payment.receiptNumber
-                                    navigateToReceipt()
-                                }
+                                processBillPayment(bill, unitId, selectedPaymentMethod)
                             }
                         )
                     } else {

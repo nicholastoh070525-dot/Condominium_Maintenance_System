@@ -1,6 +1,7 @@
 package com.example.condominium_maintenance_system.data.model
 
 import com.example.condominium_maintenance_system.ui.BillableUnit
+import com.example.condominium_maintenance_system.ui.AppDestination
 import com.example.condominium_maintenance_system.ui.BillingScope
 import com.example.condominium_maintenance_system.ui.BillingScopeMode
 import com.example.condominium_maintenance_system.ui.ManagementBill
@@ -40,6 +41,16 @@ object BillingRules {
 
     fun isSupportedPaymentMethod(method: String): Boolean =
         paymentMethods.any { it.name == method }
+
+    fun requiresCardDetails(method: String): Boolean =
+        method in setOf("Maybank", "RHB Bank", "Hong Leong Bank", "FPX online banking")
+
+    fun paymentDestination(method: String): AppDestination =
+        if (requiresCardDetails(method)) {
+            AppDestination.BILL_CARD_PAYMENT
+        } else {
+            AppDestination.BILL_PAYMENT_REVIEW
+        }
 
     fun deletableBillsForMonth(
         bills: List<ManagementBill>,

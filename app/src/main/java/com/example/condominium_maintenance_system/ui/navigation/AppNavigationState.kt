@@ -46,7 +46,9 @@ data class AppNavigationState(
 
     fun navigateToReceipt(): AppNavigationState {
         val parentStack = backStack.dropLastWhile {
-            it == AppDestination.BILL_CHECKOUT || it == AppDestination.BILL_PAYMENT_REVIEW
+            it == AppDestination.BILL_CHECKOUT ||
+                it == AppDestination.BILL_CARD_PAYMENT ||
+                it == AppDestination.BILL_PAYMENT_REVIEW
         }
         val receiptHistory = if (parentStack.lastOrNull() == AppDestination.BILLING) {
             parentStack
