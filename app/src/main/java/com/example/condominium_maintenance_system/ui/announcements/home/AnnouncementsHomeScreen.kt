@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.announcements
+package com.example.condominium_maintenance_system.ui.announcements.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

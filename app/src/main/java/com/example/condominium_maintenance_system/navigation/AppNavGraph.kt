@@ -59,7 +59,7 @@ import com.example.condominium_maintenance_system.ui.useraccess.menu.PendingActi
 import com.example.condominium_maintenance_system.ui.useraccess.menu.UserDirectoryScreen
 import com.example.condominium_maintenance_system.ui.useraccess.order.VisitorDetailScreen
 import com.example.condominium_maintenance_system.ui.useraccess.order.VisitorParkingScreen
-import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementsScreen
+import com.example.condominium_maintenance_system.ui.announcements.home.AnnouncementsScreen
 import com.example.condominium_maintenance_system.ui.useraccess.activity.AuthScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillCardPaymentScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.BillCheckoutScreen
@@ -71,7 +71,7 @@ import com.example.condominium_maintenance_system.ui.screens.billing.PaymentRece
 import com.example.condominium_maintenance_system.ui.booking.home.BookingScreen
 import com.example.condominium_maintenance_system.ui.lostfound.home.CommunityScreen
 import com.example.condominium_maintenance_system.ui.home.HomeScreen
-import com.example.condominium_maintenance_system.ui.screens.notifications.NotificationHistoryScreen
+import com.example.condominium_maintenance_system.ui.announcements.notification.NotificationHistoryScreen
 import com.example.condominium_maintenance_system.ui.maintenance.order.NewRequestScreen
 import com.example.condominium_maintenance_system.ui.maintenance.order.RequestSubmittedDialog
 import com.example.condominium_maintenance_system.ui.maintenance.home.RequestsScreen
@@ -84,7 +84,7 @@ import com.example.condominium_maintenance_system.ui.booking.BookingViewModel
 import com.example.condominium_maintenance_system.ui.maintenance.MaintenanceViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ManagementBillingViewModel
 import com.example.condominium_maintenance_system.ui.lostfound.LostFoundViewModel
-import com.example.condominium_maintenance_system.ui.viewmodel.NotificationViewModel
+import com.example.condominium_maintenance_system.ui.announcements.NotificationViewModel
 import com.example.condominium_maintenance_system.ui.useraccess.ProfileViewModel
 import com.example.condominium_maintenance_system.ui.useraccess.VisitorViewModel
 import kotlinx.coroutines.launch

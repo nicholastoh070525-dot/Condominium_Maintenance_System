@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.notifications
+package com.example.condominium_maintenance_system.ui.announcements.notification
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

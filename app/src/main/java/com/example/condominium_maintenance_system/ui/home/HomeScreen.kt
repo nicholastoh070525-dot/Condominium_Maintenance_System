@@ -63,8 +63,8 @@ import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
-import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementCard
-import com.example.condominium_maintenance_system.ui.screens.announcements.AnnouncementDetailDialog
+import com.example.condominium_maintenance_system.ui.announcements.home.AnnouncementCard
+import com.example.condominium_maintenance_system.ui.announcements.home.AnnouncementDetailDialog
 import com.example.condominium_maintenance_system.ui.components.BrandMark
 import com.example.condominium_maintenance_system.ui.theme.BlueBright
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
