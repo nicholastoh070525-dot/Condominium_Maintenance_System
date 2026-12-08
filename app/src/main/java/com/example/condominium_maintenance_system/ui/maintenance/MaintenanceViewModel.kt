@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.viewmodel
+package com.example.condominium_maintenance_system.ui.maintenance
 
 import android.content.ContentResolver
 import androidx.lifecycle.ViewModel
