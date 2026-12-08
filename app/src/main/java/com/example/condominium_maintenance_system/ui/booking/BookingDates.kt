@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui
+package com.example.condominium_maintenance_system.ui.booking
 
 import java.util.GregorianCalendar
 

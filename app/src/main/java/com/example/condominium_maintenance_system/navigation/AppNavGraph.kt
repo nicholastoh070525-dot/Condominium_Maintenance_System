@@ -68,7 +68,7 @@ import com.example.condominium_maintenance_system.ui.screens.billing.CreateBills
 import com.example.condominium_maintenance_system.ui.screens.billing.ManagementBillingScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.PaymentReviewScreen
 import com.example.condominium_maintenance_system.ui.screens.billing.PaymentReceiptScreen
-import com.example.condominium_maintenance_system.ui.screens.booking.BookingScreen
+import com.example.condominium_maintenance_system.ui.booking.home.BookingScreen
 import com.example.condominium_maintenance_system.ui.screens.community.CommunityScreen
 import com.example.condominium_maintenance_system.ui.home.HomeScreen
 import com.example.condominium_maintenance_system.ui.screens.notifications.NotificationHistoryScreen
@@ -80,7 +80,7 @@ import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Canvas
 import com.example.condominium_maintenance_system.ui.useraccess.AuthViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.BillingViewModel
-import com.example.condominium_maintenance_system.ui.viewmodel.BookingViewModel
+import com.example.condominium_maintenance_system.ui.booking.BookingViewModel
 import com.example.condominium_maintenance_system.ui.maintenance.MaintenanceViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.ManagementBillingViewModel
 import com.example.condominium_maintenance_system.ui.viewmodel.LostFoundViewModel

@@ -3,7 +3,7 @@ package com.example.condominium_maintenance_system.data.model
 import android.net.Uri
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.navigation.AppDestination
-import com.example.condominium_maintenance_system.ui.dayLabel
+import com.example.condominium_maintenance_system.ui.booking.dayLabel
 
 enum class UserRole(val displayName: String, val initials: String) {
     RESIDENT("Resident", "AM"),

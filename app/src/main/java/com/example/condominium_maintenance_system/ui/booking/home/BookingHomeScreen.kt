@@ -1,4 +1,4 @@
-package com.example.condominium_maintenance_system.ui.screens.booking
+package com.example.condominium_maintenance_system.ui.booking.home
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -30,6 +30,18 @@ import com.example.condominium_maintenance_system.data.model.formatMinutes
 import com.example.condominium_maintenance_system.data.model.occupiesSlot
 import com.example.condominium_maintenance_system.data.model.overlaps
 import com.example.condominium_maintenance_system.data.model.timeRangeLabel
+import com.example.condominium_maintenance_system.ui.booking.addDays
+import com.example.condominium_maintenance_system.ui.booking.addMonths
+import com.example.condominium_maintenance_system.ui.booking.dateDay
+import com.example.condominium_maintenance_system.ui.booking.dateMonth
+import com.example.condominium_maintenance_system.ui.booking.dateToIso
+import com.example.condominium_maintenance_system.ui.booking.dateYear
+import com.example.condominium_maintenance_system.ui.booking.dayLabel
+import com.example.condominium_maintenance_system.ui.booking.daysInMonth
+import com.example.condominium_maintenance_system.ui.booking.firstDayOffset
+import com.example.condominium_maintenance_system.ui.booking.makeDate
+import com.example.condominium_maintenance_system.ui.booking.monthTitle
+import com.example.condominium_maintenance_system.ui.booking.todayDate
 
 // The calendar can go forward up to December of this year
 private const val LAST_YEAR = 2100
