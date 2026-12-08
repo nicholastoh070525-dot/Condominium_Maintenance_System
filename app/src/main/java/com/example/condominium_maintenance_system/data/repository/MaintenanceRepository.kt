@@ -249,7 +249,9 @@ class MaintenanceRepository {
         taskId: String,
         managerId: String,
         status: String,
-        report: String?
+        report: String?,
+        resolver: ContentResolver,
+        photoUris: List<Uri> = emptyList()
     ) {
         val nextStatus = MaintenanceRules.normalizeTaskStatus(status)
         require(nextStatus in MaintenanceRules.taskStatuses) { "Choose a valid task status." }
@@ -268,10 +270,18 @@ class MaintenanceRepository {
                 "Completion report must not exceed ${ContentLimits.MAINTENANCE_REPORT} characters."
             }
         }
+        val uploadedPhotos = if (nextStatus == "COMPLETED" && photoUris.isNotEmpty()) {
+            photoUris.mapIndexed { index, uri ->
+                uploadPhoto(managerId, uri, index, resolver)
+            }
+        } else {
+            emptyList()
+        }
         client.from(TASKS_TABLE).update(
             {
                 set("status", nextStatus)
                 if (!report.isNullOrBlank()) set("report", report.trim())
+                if (uploadedPhotos.isNotEmpty()) set("photo_urls", uploadedPhotos)
             }
         ) {
             filter {
@@ -354,6 +364,7 @@ class MaintenanceRepository {
         status = status.trim().uppercase().replace(' ', '_'),
         notes = notes,
         report = report,
+        photoUrls = photoUrls,
         createdAt = createdAt
     )
 }

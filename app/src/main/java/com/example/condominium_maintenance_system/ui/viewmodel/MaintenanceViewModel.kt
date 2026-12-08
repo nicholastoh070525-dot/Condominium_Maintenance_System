@@ -218,12 +218,21 @@ class MaintenanceViewModel(
         managerId: String,
         status: String,
         report: String?,
+        resolver: ContentResolver,
+        photoUris: List<android.net.Uri> = emptyList(),
         onUpdated: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = task.id, error = null, message = null) }
             runCatching {
-                repository.updateTask(task.id, managerId, status, report)
+                repository.updateTask(
+                    taskId = task.id,
+                    managerId = managerId,
+                    status = status,
+                    report = report,
+                    photoUris = photoUris,
+                    resolver = resolver
+                )
                 loadData()
             }
                 .onSuccess { (requests, tasks) ->

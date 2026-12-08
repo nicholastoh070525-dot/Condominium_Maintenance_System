@@ -141,14 +141,17 @@ fun RequestsScreen(
     saving: Boolean,
     processingId: String?,
     initialRequestId: String? = null,
+    autoManageInitialRequest: Boolean = false,
+    initialTaskId: String? = null,
     onBack: () -> Unit,
     onNewRequest: () -> Unit,
     onRefresh: () -> Unit,
     onUpdateRequest: (MaintenanceRequest, MaintenanceRequestUpdate) -> Unit,
     onDeleteRequest: (MaintenanceRequest) -> Unit,
     onCreateTask: (MaintenanceTaskDraft) -> Unit,
-    onUpdateTask: (MaintenanceTask, String, String?) -> Unit,
-    onInitialRequestHandled: () -> Unit = {}
+    onUpdateTask: (MaintenanceTask, String, String?, List<Uri>) -> Unit,
+    onInitialRequestHandled: () -> Unit = {},
+    onInitialTaskHandled: () -> Unit = {}
 ) {
     var managementTab by remember { mutableIntStateOf(0) }
     var requestFilter by remember { mutableStateOf("Open") }
@@ -159,11 +162,30 @@ fun RequestsScreen(
     var viewerInitialIndex by remember { mutableIntStateOf(0) }
     var showCreateTask by remember { mutableStateOf(false) }
     var completeTask by remember { mutableStateOf<MaintenanceTask?>(null) }
+    var quickTaskAction by remember { mutableStateOf<MaintenanceTask?>(null) }
     LaunchedEffect(initialRequestId, requests) {
         val target = initialRequestId?.let { id -> requests.firstOrNull { it.id == id } }
         if (target != null) {
-            detailRequest = target
+            if (autoManageInitialRequest &&
+                MaintenanceRules.normalizeRequestStatus(target.status) == "PENDING"
+            ) {
+                manageRequest = target
+            } else {
+                detailRequest = target
+            }
             onInitialRequestHandled()
+        }
+    }
+    LaunchedEffect(initialTaskId, tasks) {
+        val target = initialTaskId?.let { id -> tasks.firstOrNull { it.id == id } }
+        if (target != null) {
+            when (MaintenanceRules.normalizeTaskStatus(target.status)) {
+                "ASSIGNED" -> quickTaskAction = target
+                "IN_PROGRESS" -> completeTask = target
+            }
+            onInitialTaskHandled()
+        } else if (!initialTaskId.isNullOrBlank() && tasks.isNotEmpty()) {
+            onInitialTaskHandled()
         }
     }
     val today = remember { Calendar.getInstance() }
@@ -382,7 +404,7 @@ fun RequestsScreen(
                                     profile = profile,
                                     processing = processingId == task.id,
                                     onStart = {
-                                        onUpdateTask(task, "IN_PROGRESS", null)
+                                        onUpdateTask(task, "IN_PROGRESS", null, emptyList())
                                     },
                                     onComplete = { completeTask = task }
                                 )
@@ -553,10 +575,46 @@ fun RequestsScreen(
             task = task,
             saving = processingId == task.id,
             onDismiss = { completeTask = null },
-            onSubmit = { report ->
-                onUpdateTask(task, "COMPLETED", report)
+            onSubmit = { report, photos ->
+                onUpdateTask(task, "COMPLETED", report, photos)
                 completeTask = null
             }
+        )
+    }
+
+    quickTaskAction?.let { task ->
+        AlertDialog(
+            onDismissRequest = { quickTaskAction = null },
+            title = { Text("Start this task?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(task.title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${task.unit} · ${MaintenanceRules.dateTimeSummary(task.scheduledAt)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Starting the task will record it as In Progress.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = processingId != task.id,
+                    onClick = {
+                        onUpdateTask(task, "IN_PROGRESS", null, emptyList())
+                        quickTaskAction = null
+                    }
+                ) {
+                    Text(if (processingId == task.id) "Starting…" else "Start task")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { quickTaskAction = null }) { Text("Cancel") }
+            },
+            shape = RoundedCornerShape(24.dp)
         )
     }
 }
@@ -1879,6 +1937,24 @@ private fun ManagementTaskCard(
                 Text(task.report, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (task.photoUrls.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                task.photoUrls.forEach { url ->
+                    AsyncImage(
+                        model = url,
+                        contentDescription = "Task completion photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(88.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                }
+            }
+        }
         if (mine && task.status == "ASSIGNED") {
             Spacer(Modifier.height(4.dp))
             TextButton(enabled = !processing, onClick = onStart) {
@@ -2003,6 +2079,7 @@ private fun CompletionPhotoPicker(
     onRemove: (Uri) -> Unit,
     message: String?
 ) {
+    var showPhotoSource by remember { mutableStateOf(false) }
     Column {
         Text(
             "Completion photos (optional)",
@@ -2050,30 +2127,23 @@ private fun CompletionPhotoPicker(
                         .size(76.dp)
                         .clip(RoundedCornerShape(15.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
-                        .clickable(onClick = onAddFromGallery),
+                        .clickable { showPhotoSource = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Glyph(
-                        GlyphType.ADD,
-                        MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Glyph(
+                            GlyphType.ADD,
+                            MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Add photo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(
-                enabled = photos.size < MAX_COMPLETION_PHOTOS,
-                onClick = onAddFromGallery
-            ) {
-                Text("Gallery")
-            }
-            TextButton(
-                enabled = photos.size < MAX_COMPLETION_PHOTOS,
-                onClick = onTakePhoto
-            ) {
-                Text("Take photo")
             }
         }
         if (!message.isNullOrBlank()) {
@@ -2085,6 +2155,73 @@ private fun CompletionPhotoPicker(
             )
         }
     }
+    if (showPhotoSource) {
+        AlertDialog(
+            onDismissRequest = { showPhotoSource = false },
+            title = { Text("Add a photo", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    CompletionPhotoSourceOption(
+                        title = "Choose from gallery",
+                        detail = "Select an existing photo from this phone.",
+                        glyph = GlyphType.UPLOAD
+                    ) {
+                        showPhotoSource = false
+                        onAddFromGallery()
+                    }
+                    CompletionPhotoSourceOption(
+                        title = "Take a photo",
+                        detail = "Open the camera and capture the completed work.",
+                        glyph = GlyphType.CAMERA
+                    ) {
+                        showPhotoSource = false
+                        onTakePhoto()
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPhotoSource = false }) { Text("Cancel") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun CompletionPhotoSourceOption(
+    title: String,
+    detail: String,
+    glyph: GlyphType,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f))
+            .clickable(onClick = onClick)
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Glyph(glyph, MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -2092,23 +2229,100 @@ private fun CompleteTaskDialog(
     task: MaintenanceTask,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit
+    onSubmit: (String, List<Uri>) -> Unit
 ) {
+    val context = LocalContext.current
     var report by remember { mutableStateOf("") }
+    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraMessage by remember { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { selected ->
+        if (selected != null) {
+            photos = (photos + selected).distinct().take(MAX_COMPLETION_PHOTOS)
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        if (success && capturedUri != null) {
+            photos = (photos + capturedUri).distinct().take(MAX_COMPLETION_PHOTOS)
+            cameraMessage = null
+        } else if (!success) {
+            cameraMessage = "No photo was captured. You can try again or choose from Gallery."
+        }
+        pendingCameraUri = null
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val cameraUri = runCatching { createCompletionPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraMessage = "Camera permission is required. You can still choose from Gallery."
+        }
+    }
+
+    fun openCamera() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            val cameraUri = runCatching { createCompletionPhotoUri(context) }.getOrElse {
+                cameraMessage = "Unable to create a camera photo."
+                null
+            }
+            if (cameraUri != null) {
+                pendingCameraUri = cameraUri
+                cameraLauncher.launch(cameraUri)
+            }
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Complete task", style = MaterialTheme.typography.headlineMedium) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+        title = {
+            Column {
+                Text("Complete maintenance", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "${task.title}\n${task.unit} · ${MaintenanceRules.dateTimeSummary(task.scheduledAt)}",
+                    "Finish the task with a report and optional photos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 600.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                DetailBlock(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)) {
+                    DetailBlockTitle(
+                        title = task.title,
+                        glyph = GlyphType.WORK,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    DetailInfoRow("Unit", task.unit)
+                    Spacer(Modifier.height(7.dp))
+                    DetailInfoRow(
+                        "Scheduled",
+                        MaintenanceRules.dateTimeSummary(task.scheduledAt)
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    DetailInfoRow("Assigned to", task.assigneeName)
+                }
                 Spacer(Modifier.height(14.dp))
                 CondoTextField(
                     value = report,
@@ -2121,12 +2335,24 @@ private fun CompleteTaskDialog(
                     fixedHeight = 210.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(14.dp))
+                CompletionPhotoPicker(
+                    photos = photos,
+                    onAddFromGallery = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onTakePhoto = ::openCamera,
+                    onRemove = { uri -> photos = photos - uri },
+                    message = cameraMessage
+                )
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !saving && report.isNotBlank(),
-                onClick = { onSubmit(report) }
+                onClick = { onSubmit(report.trim(), photos) }
             ) {
                 Text(if (saving) "Saving…" else "Complete")
             }

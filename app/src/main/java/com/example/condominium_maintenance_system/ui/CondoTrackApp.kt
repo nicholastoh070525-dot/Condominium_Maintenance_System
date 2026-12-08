@@ -208,6 +208,12 @@ private fun AuthenticatedCondoTrack(
     var focusedMaintenanceRequestId by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
     }
+    var autoManageFocusedRequest by rememberSaveable(signedInProfile.id) {
+        mutableStateOf(false)
+    }
+    var focusedMaintenanceTaskId by rememberSaveable(signedInProfile.id) {
+        mutableStateOf<String?>(null)
+    }
     var focusedVisitorId by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
     }
@@ -495,6 +501,18 @@ private fun AuthenticatedCondoTrack(
                     onDeleteAnnouncement = {
                         notificationViewModel.deleteAnnouncement(it)
                     },
+                    onOpenMaintenanceRequest = { requestId ->
+                        focusedMaintenanceTaskId = null
+                        focusedMaintenanceRequestId = requestId
+                        autoManageFocusedRequest = true
+                        navigate(AppDestination.MAINTENANCE)
+                    },
+                    onOpenMaintenanceTask = { taskId, _ ->
+                        focusedMaintenanceRequestId = null
+                        autoManageFocusedRequest = false
+                        focusedMaintenanceTaskId = taskId
+                        navigate(AppDestination.MAINTENANCE)
+                    },
                     onDrawerOpenChanged = { homeDrawerOpen = it }
                 )
 
@@ -570,6 +588,8 @@ private fun AuthenticatedCondoTrack(
                     saving = maintenanceState.saving,
                     processingId = maintenanceState.processingId,
                     initialRequestId = focusedMaintenanceRequestId,
+                    autoManageInitialRequest = autoManageFocusedRequest,
+                    initialTaskId = focusedMaintenanceTaskId,
                     onBack = ::goBack,
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
                     onRefresh = maintenanceViewModel::refresh,
@@ -617,12 +637,14 @@ private fun AuthenticatedCondoTrack(
                             )
                         }
                     },
-                    onUpdateTask = { task, status, report ->
+                    onUpdateTask = { task, status, report, photos ->
                         maintenanceViewModel.updateTask(
                             task = task,
                             managerId = currentProfile.id,
                             status = status,
-                            report = report
+                            report = report,
+                            resolver = context.contentResolver,
+                            photoUris = photos
                         ) {
                             emitNotification(
                                 "MAINTENANCE_TASK_STATUS",
@@ -636,7 +658,11 @@ private fun AuthenticatedCondoTrack(
                             )
                         }
                     },
-                    onInitialRequestHandled = { focusedMaintenanceRequestId = null }
+                    onInitialRequestHandled = {
+                        focusedMaintenanceRequestId = null
+                        autoManageFocusedRequest = false
+                    },
+                    onInitialTaskHandled = { focusedMaintenanceTaskId = null }
                 )
 
                 AppDestination.BOOKINGS -> BookingScreen(
@@ -918,7 +944,9 @@ private fun AuthenticatedCondoTrack(
                         }
                     },
                     onReviewMaintenance = { request ->
+                        focusedMaintenanceTaskId = null
                         focusedMaintenanceRequestId = request.id
+                        autoManageFocusedRequest = false
                         navigate(AppDestination.MAINTENANCE)
                     }
                 )
