@@ -2,12 +2,15 @@ package com.example.condominium_maintenance_system.ui.announcements.notification
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,8 +36,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +49,7 @@ import com.example.condominium_maintenance_system.data.model.CondoNotification
 import com.example.condominium_maintenance_system.data.model.NotificationCategory
 import com.example.condominium_maintenance_system.data.model.NotificationScope
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
+import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
 import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
@@ -66,9 +74,12 @@ fun NotificationHistoryScreen(
     onBack: () -> Unit,
     onMarkAllRead: (NotificationScope) -> Unit,
     onClearAll: (NotificationScope) -> Unit,
+    onDelete: (CondoNotification) -> Unit,
     onOpen: (CondoNotification) -> Unit
 ) {
     var showClearConfirmation by remember { mutableStateOf(false) }
+    var notificationToDelete by remember { mutableStateOf<CondoNotification?>(null) }
+    var revealedNotificationId by remember { mutableStateOf<String?>(null) }
     var selectedScope by rememberSaveable { mutableStateOf(NotificationScope.PERSONAL) }
     val visibleNotifications = notifications.filter {
         it.category.scope == selectedScope
@@ -103,7 +114,10 @@ fun NotificationHistoryScreen(
                         val scopeCount = notifications.count { it.category.scope == scope }
                         FilterChip(
                             selected = selectedScope == scope,
-                            onClick = { selectedScope = scope },
+                            onClick = {
+                                selectedScope = scope
+                                revealedNotificationId = null
+                            },
                             label = {
                                 Text("${scope.label} ($scopeCount)")
                             }
@@ -130,9 +144,17 @@ fun NotificationHistoryScreen(
                 }
             } else {
                 items(visibleNotifications, key = { it.id }) { notification ->
-                    NotificationRow(
+                    SwipeableNotificationRow(
                         notification = notification,
-                        onClick = { onOpen(notification) }
+                        revealed = revealedNotificationId == notification.id,
+                        onClick = { onOpen(notification) },
+                        onReveal = { revealedNotificationId = notification.id },
+                        onClose = {
+                            if (revealedNotificationId == notification.id) {
+                                revealedNotificationId = null
+                            }
+                        },
+                        onRequestDelete = { notificationToDelete = notification }
                     )
                 }
             }
@@ -156,6 +178,7 @@ fun NotificationHistoryScreen(
                 TextButton(
                     onClick = {
                         showClearConfirmation = false
+                        revealedNotificationId = null
                         onClearAll(selectedScope)
                     },
                     colors = ButtonDefaults.textButtonColors(
@@ -167,6 +190,38 @@ fun NotificationHistoryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirmation = false }) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+
+    notificationToDelete?.let { notification ->
+        AlertDialog(
+            onDismissRequest = { notificationToDelete = null },
+            title = { Text("Delete notification?") },
+            text = {
+                Text(
+                    "Delete “${notification.title}” from your notification history?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        notificationToDelete = null
+                        revealedNotificationId = null
+                        onDelete(notification)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { notificationToDelete = null }) {
                     Text("Cancel")
                 }
             },
@@ -244,16 +299,101 @@ private fun NotificationIntro(
 }
 
 @Composable
-private fun NotificationRow(
+private fun SwipeableNotificationRow(
     notification: CondoNotification,
-    onClick: () -> Unit
+    revealed: Boolean,
+    onClick: () -> Unit,
+    onReveal: () -> Unit,
+    onClose: () -> Unit,
+    onRequestDelete: () -> Unit
+) {
+    val actionWidth = 88.dp
+    val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    val outerShape = RoundedCornerShape(20.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(outerShape)
+            .pointerInput(notification.id, revealed, swipeThresholdPx) {
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                    },
+                    onDragEnd = {
+                        if (!revealed && totalDrag <= -swipeThresholdPx) {
+                            onReveal()
+                        } else if (revealed && totalDrag >= swipeThresholdPx * 0.45f) {
+                            onClose()
+                        }
+                    },
+                    onDragCancel = { totalDrag = 0f }
+                )
+            }
+    ) {
+        NotificationRowContent(
+            notification = notification,
+            showMeta = !revealed,
+            modifier = Modifier
+                .weight(1f)
+                .clickable {
+                    if (revealed) {
+                        onClose()
+                    } else {
+                        onClick()
+                    }
+                }
+        )
+
+        if (revealed) {
+            Surface(
+                modifier = Modifier
+                    .width(actionWidth)
+                    .fillMaxHeight()
+                    .clickable {
+                        onClose()
+                        onRequestDelete()
+                    },
+                color = MaterialTheme.colorScheme.error,
+                shape = RectangleShape
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Glyph(
+                        type = GlyphType.DELETE,
+                        tint = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.size(23.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Delete",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onError,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationRowContent(
+    notification: CondoNotification,
+    showMeta: Boolean,
+    modifier: Modifier
 ) {
     val palette = palette(notification.category)
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier,
+        shape = RectangleShape,
         color = if (notification.isRead) {
             MaterialTheme.colorScheme.surface
         } else {
@@ -288,11 +428,13 @@ private fun NotificationRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        relativeTime(notification.createdAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (showMeta) {
+                        Text(
+                            relativeTime(notification.createdAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -303,7 +445,7 @@ private fun NotificationRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (!notification.isRead) {
+            if (!notification.isRead && showMeta) {
                 Spacer(Modifier.width(7.dp))
                 Box(
                     Modifier

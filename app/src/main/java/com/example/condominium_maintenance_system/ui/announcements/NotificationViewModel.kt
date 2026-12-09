@@ -119,6 +119,32 @@ class NotificationViewModel(
         }
     }
 
+    fun deleteNotification(notification: CondoNotification) {
+        val profile = currentProfile ?: return
+        val previous = _state.value.notifications
+        _state.update {
+            it.copy(
+                notifications = it.notifications.filterNot { item -> item.id == notification.id },
+                error = null,
+                message = null
+            )
+        }
+        viewModelScope.launch {
+            runCatching {
+                repository.deleteNotification(notification.id, profile.id)
+            }.onSuccess {
+                _state.update { it.copy(message = "Notification deleted.") }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        notifications = previous,
+                        error = error.userMessage("Unable to delete the notification.")
+                    )
+                }
+            }
+        }
+    }
+
     fun markAllRead(scope: NotificationScope) {
         val profile = currentProfile ?: return
         val categories = NotificationCategory.entries

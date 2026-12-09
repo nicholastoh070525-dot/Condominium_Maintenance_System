@@ -532,6 +532,7 @@ private fun AuthenticatedCondoTrack(
                     onBack = ::goBack,
                     onMarkAllRead = notificationViewModel::markAllRead,
                     onClearAll = notificationViewModel::clearAll,
+                    onDelete = notificationViewModel::deleteNotification,
                     onOpen = { notification ->
                         notificationViewModel.markRead(notification)
                         navigate(notification.route)
