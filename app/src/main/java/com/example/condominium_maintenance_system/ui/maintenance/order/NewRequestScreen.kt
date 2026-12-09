@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.ContentLimits
 import androidx.compose.ui.unit.sp
@@ -194,7 +193,6 @@ fun NewRequestScreen(
                     placeholder = "Example: Kitchen sink is leaking",
                     maxLength = ContentLimits.MAINTENANCE_TITLE,
                     singleLine = true,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
