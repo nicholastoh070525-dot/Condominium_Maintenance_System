@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.OtpVerifyResult
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.functions.functions
 
 enum class RegistrationStartResult {
     VERIFICATION_SENT,
@@ -85,6 +86,13 @@ class AuthRepository {
 
     suspend fun requestEmailChange(newEmail: String): Result<Unit> = runCatching {
         auth.updateUser { email = newEmail.trim().lowercase() }
+    }
+
+    suspend fun deleteOwnAccount(): Result<Unit> = runCatching {
+        val response = SupabaseProvider.client.functions.invoke("delete-account")
+        check(response.status.value in 200..299) {
+            "The account could not be deleted."
+        }
     }
 
     suspend fun currentUserId(): String? = auth.currentUserOrNull()?.id

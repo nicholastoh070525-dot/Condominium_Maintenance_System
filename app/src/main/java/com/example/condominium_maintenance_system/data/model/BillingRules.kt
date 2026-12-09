@@ -6,11 +6,19 @@ import com.example.condominium_maintenance_system.data.model.BillingScope
 import com.example.condominium_maintenance_system.data.model.BillingScopeMode
 import com.example.condominium_maintenance_system.data.model.ManagementBill
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
 object BillingRules {
+    const val MAX_BILL_AMOUNT = 9999.0
+
+    data class BillDueDateInputChange(
+        val text: String,
+        val cursorPosition: Int
+    )
+
     data class PaymentMethod(
         val name: String,
         val description: String
@@ -90,12 +98,63 @@ object BillingRules {
     fun todayIso(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
 
+    fun billAmountError(input: String): String? {
+        val amount = input.trim().toDoubleOrNull()
+        return when {
+            amount == null || !amount.isFinite() -> "Enter a valid amount."
+            amount <= 0 -> "Enter an amount greater than zero."
+            amount > MAX_BILL_AMOUNT -> "Amount per unit cannot exceed RM9999."
+            else -> null
+        }
+    }
+
+    fun billDueDateError(input: String): String? =
+        if (parseDueDateValue(input) == null) {
+            "Enter a valid due date as DD/MM/YYYY."
+        } else {
+            null
+        }
+
+    fun formatBillDueDateInput(input: String): String {
+        if (input.any { !it.isDigit() && it != '/' }) return input
+        val digits = input.filter(Char::isDigit).take(8)
+        if (digits.length < 8) return input
+        return buildString {
+            digits.forEachIndexed { index, char ->
+                append(char)
+                if (index == 1 || index == 3) append('/')
+            }
+        }
+    }
+
+    fun updateBillDueDateInput(previous: String, proposed: String): String =
+        formatBillDueDateInput(proposed)
+
+    fun applyBillDueDateInputChange(
+        previous: String,
+        proposed: String,
+        proposedCursor: Int
+    ): BillDueDateInputChange {
+        val formatted = updateBillDueDateInput(previous, proposed)
+        return BillDueDateInputChange(
+            text = formatted,
+            cursorPosition = if (formatted == proposed) {
+                proposedCursor.coerceIn(0, formatted.length)
+            } else {
+                formatted.length
+            }
+        )
+    }
+
+    fun shouldShowBillDueDateError(input: String): Boolean {
+        val normalized = input.trim()
+        if (normalized.isEmpty()) return false
+        if (normalized.length >= 10) return true
+        return normalized.any { !it.isDigit() && it != '/' }
+    }
+
     fun parseDueDate(input: String): String? {
-        val date = runCatching {
-            SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
-                isLenient = false
-            }.parse(input.trim())
-        }.getOrNull() ?: return null
+        val date = parseDueDateValue(input) ?: return null
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
     }
 
@@ -135,4 +194,14 @@ object BillingRules {
             this.timeZone = timeZone
         }.format(date)
     }
+
+    private fun parseDueDateValue(input: String) = runCatching {
+        val normalized = input.trim()
+        if (!normalized.matches(Regex("\\d{2}/\\d{2}/\\d{4}"))) return@runCatching null
+        val position = ParsePosition(0)
+        val date = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply {
+            isLenient = false
+        }.parse(normalized, position)
+        date?.takeIf { position.index == normalized.length }
+    }.getOrNull()
 }

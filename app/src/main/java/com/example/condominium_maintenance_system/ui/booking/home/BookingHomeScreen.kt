@@ -141,6 +141,7 @@ fun BookingScreen(
     loading: Boolean = false,
     processingId: String? = null,
     onBack: () -> Unit,
+    onRefresh: () -> Unit = {},
     onAddBooking: (FacilityBooking) -> Unit,
     onBookingAction: (FacilityBooking, String) -> Unit,
     onDeleteBooking: (FacilityBooking) -> Unit = {},
@@ -205,11 +206,16 @@ fun BookingScreen(
             trailing = GlyphType.CALENDAR,
             onTrailing = { selectDate(today) }
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        PullRefreshContainer(
+            refreshing = loading,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             item {
                 Text(
                     if (role == UserRole.RESIDENT) "Book your shared space" else "Facility operations",
@@ -413,6 +419,7 @@ fun BookingScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

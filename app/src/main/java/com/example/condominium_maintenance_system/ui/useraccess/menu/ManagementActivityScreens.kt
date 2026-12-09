@@ -1,6 +1,7 @@
 package com.example.condominium_maintenance_system.ui.useraccess.menu
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +18,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,11 +37,15 @@ import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.data.model.FacilityBooking
 import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
 import com.example.condominium_maintenance_system.data.model.ManagementBill
+import com.example.condominium_maintenance_system.data.model.UserDirectoryRules
 import com.example.condominium_maintenance_system.data.model.UserProfile
 import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.Avatar
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.EmptyStateCard
+import com.example.condominium_maintenance_system.ui.components.Glyph
+import com.example.condominium_maintenance_system.ui.components.GlyphType
+import com.example.condominium_maintenance_system.ui.components.PullRefreshContainer
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Success
@@ -47,15 +55,29 @@ import java.util.Locale
 @Composable
 fun UserDirectoryScreen(
     profiles: List<UserProfile>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+    val filteredProfiles = remember(profiles, query) {
+        UserDirectoryRules.filterByFullName(profiles, query)
+    }
+    val selectedProfile = profiles.firstOrNull { it.id == selectedProfileId }
+
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Users", onBack = onBack)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        PullRefreshContainer(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item {
                 Text("All CondoTrack users", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.size(5.dp))
@@ -65,14 +87,67 @@ fun UserDirectoryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (profiles.isEmpty()) {
-                item { EmptyStateCard("No users found", "Registered profiles will appear here.") }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search by full name") },
+                    placeholder = { Text("Enter a user name") },
+                    leadingIcon = {
+                        Glyph(
+                            GlyphType.SEARCH,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Glyph(
+                                    GlyphType.CLOSE,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+            item {
+                Text(
+                    "${filteredProfiles.size} ${if (filteredProfiles.size == 1) "user" else "users"}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (filteredProfiles.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        if (profiles.isEmpty()) "No users found" else "No matching user",
+                        if (profiles.isEmpty()) {
+                            "Registered profiles will appear here."
+                        } else {
+                            "Try another full name."
+                        }
+                    )
+                }
             } else {
-                items(profiles, key = { it.id }) { profile ->
-                    UserDirectoryRow(profile)
+                items(filteredProfiles, key = { it.id }) { profile ->
+                    UserDirectoryRow(
+                        profile = profile,
+                        onClick = { selectedProfileId = profile.id }
+                    )
                 }
             }
+            }
         }
+    }
+
+    selectedProfile?.let { profile ->
+        UserProfileDetailDialog(
+            profile = profile,
+            onDismiss = { selectedProfileId = null }
+        )
     }
 }
 
@@ -85,6 +160,8 @@ fun PendingActionsScreen(
     maintenanceProcessingId: String?,
     bookingProcessingId: String?,
     onBack: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onVisitorDecision: (VisitorRequest, String) -> Unit,
     onBookingDecision: (FacilityBooking, String) -> Unit,
     onReviewMaintenance: (MaintenanceRequest) -> Unit
@@ -99,11 +176,16 @@ fun PendingActionsScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Pending", onBack = onBack)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        PullRefreshContainer(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             item {
                 Text("Actions for management", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.size(5.dp))
@@ -149,6 +231,7 @@ fun PendingActionsScreen(
                         onReview = { onReviewMaintenance(request) }
                     )
                 }
+            }
             }
         }
     }
@@ -198,7 +281,9 @@ fun ApprovedOutcomesScreen(
     bookings: List<FacilityBooking>,
     maintenanceRequests: List<MaintenanceRequest>,
     bills: List<ManagementBill>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     val completedVisitors = visitors.filter {
         it.status.equals("APPROVED", true) || it.status.equals("COMPLETE", true)
@@ -212,11 +297,16 @@ fun ApprovedOutcomesScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Approved", onBack = onBack)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        PullRefreshContainer(
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             item {
                 Text("Completed outcomes", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.size(5.dp))
@@ -275,13 +365,17 @@ fun ApprovedOutcomesScreen(
                     )
                 }
             }
+            }
         }
     }
 }
 
 @Composable
-private fun UserDirectoryRow(profile: UserProfile) {
-    CondoCard {
+private fun UserDirectoryRow(
+    profile: UserProfile,
+    onClick: () -> Unit
+) {
+    CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(initials = profile.avatarKey, avatarUrl = profile.avatarUrl)
             Spacer(Modifier.width(12.dp))
@@ -304,6 +398,56 @@ private fun UserDirectoryRow(profile: UserProfile) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun UserProfileDetailDialog(
+    profile: UserProfile,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("User details") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(initials = profile.avatarKey, avatarUrl = profile.avatarUrl)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(profile.fullName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            profile.role.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                UserDetailLine("Unit", profile.unitCode ?: "No unit")
+                UserDetailLine("Email", profile.email)
+                UserDetailLine("Phone", profile.phone)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+private fun UserDetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            modifier = Modifier.width(72.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value.ifBlank { "—" },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 

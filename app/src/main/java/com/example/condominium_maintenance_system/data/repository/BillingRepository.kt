@@ -119,7 +119,8 @@ class BillingRepository {
     ): BillIssueResult {
         require(month.matches(Regex("\\d{4}-\\d{2}-01"))) { "Choose a valid billing month." }
         require(dueDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Choose a valid due date." }
-        require(amount > 0) { "Amount must be greater than zero." }
+        val amountError = BillingRules.billAmountError(amount.toString())
+        require(amountError == null) { amountError ?: "Enter a valid amount." }
 
         val eligibleUnits = BillingRules.unitsForScope(getBillableUnits(), scope)
         val existingUnitIds = getAllBillRows(month)

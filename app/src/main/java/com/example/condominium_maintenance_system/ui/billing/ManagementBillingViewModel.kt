@@ -118,16 +118,18 @@ class ManagementBillingViewModel(
         dueDateText: String,
         onSuccess: (BillIssueResult) -> Unit = {}
     ) {
-        val amount = amountText.trim().toDoubleOrNull()
-        if (amount == null || amount <= 0) {
-            _state.update { it.copy(error = "Enter an amount greater than zero.") }
+        val amountError = BillingRules.billAmountError(amountText)
+        if (amountError != null) {
+            _state.update { it.copy(error = amountError) }
             return
         }
-        val dueDate = BillingRules.parseDueDate(dueDateText)
-        if (dueDate == null) {
-            _state.update { it.copy(error = "Enter the due date as DD/MM/YYYY.") }
+        val amount = requireNotNull(amountText.trim().toDoubleOrNull())
+        val dueDateError = BillingRules.billDueDateError(dueDateText)
+        if (dueDateError != null) {
+            _state.update { it.copy(error = dueDateError) }
             return
         }
+        val dueDate = requireNotNull(BillingRules.parseDueDate(dueDateText))
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = null, message = null) }
             runCatching {

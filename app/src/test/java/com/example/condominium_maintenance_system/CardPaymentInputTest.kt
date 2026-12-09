@@ -3,10 +3,12 @@ package com.example.condominium_maintenance_system
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.condominium_maintenance_system.data.model.CardPaymentRules
 import com.example.condominium_maintenance_system.ui.billing.order.CardNumberOffsetMapping
 import com.example.condominium_maintenance_system.ui.billing.order.CardNumberVisualTransformation
 import com.example.condominium_maintenance_system.ui.billing.order.ExpiryOffsetMapping
 import com.example.condominium_maintenance_system.ui.billing.order.ExpiryVisualTransformation
+import com.example.condominium_maintenance_system.ui.billing.order.expiryInput
 import com.example.condominium_maintenance_system.ui.billing.order.limitedInput
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -60,6 +62,23 @@ class CardPaymentInputTest {
     }
 
     @Test
+    fun expiryAcceptsTheFourthDigitAfterTheDisplayedSlash() {
+        val input = TextFieldValue(
+            text = "12/31",
+            selection = TextRange(5)
+        )
+
+        val sanitized = input.expiryInput(4)
+
+        assertEquals("1231", sanitized.text)
+        assertEquals(TextRange(4), sanitized.selection)
+        assertEquals(
+            "12/31",
+            ExpiryVisualTransformation.filter(AnnotatedString(sanitized.text)).text.text
+        )
+    }
+
+    @Test
     fun invalidCharactersStayVisibleInsteadOfBeingRemoved() {
         val cardNumber = TextFieldValue(
             text = "5316aZ",
@@ -92,7 +111,7 @@ class CardPaymentInputTest {
             text = "12309",
             selection = TextRange(5)
         ).limitedInput(4)
-        val cvv = "1234".take(3)
+        val cvv = "12345".take(CardPaymentRules.CVV_LENGTH)
 
         assertEquals("5316531653165316", cardNumber.text)
         assertEquals(TextRange(16), cardNumber.selection)

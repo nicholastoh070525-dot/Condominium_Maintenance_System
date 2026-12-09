@@ -281,6 +281,17 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun completeAccountDeletion() {
+        viewModelScope.launch {
+            runCatching { authRepository.signOut() }
+            sessionStore.clear()
+            _state.value = AuthUiState(
+                loading = false,
+                message = "Your account was deleted."
+            )
+        }
+    }
+
     fun cacheProfile(profile: UserProfile) {
         if (_state.value.profile?.id != profile.id) return
         sessionStore.save(profile)
