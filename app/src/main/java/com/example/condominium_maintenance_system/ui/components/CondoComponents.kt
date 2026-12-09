@@ -625,6 +625,11 @@ fun CondoTextField(
         },
         label = "CondoTextFieldBackground"
     )
+    val effectiveTextAlign = if (value.isEmpty()) {
+        TextAlign.Start
+    } else {
+        textAlign ?: TextAlign.Unspecified
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -673,7 +678,7 @@ fun CondoTextField(
                 TextStyle(
                     color = if (enabled) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = textAlign ?: TextAlign.Unspecified
+                    textAlign = effectiveTextAlign
                 )
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -700,7 +705,7 @@ fun CondoTextField(
                             placeholder,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = textAlign ?: TextAlign.Unspecified
+                            textAlign = effectiveTextAlign
                         )
                     }
                     innerTextField()
