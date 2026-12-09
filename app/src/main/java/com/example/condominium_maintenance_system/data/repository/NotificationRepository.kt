@@ -50,6 +50,29 @@ class NotificationRepository {
         }
     }
 
+    suspend fun deleteNotification(notificationId: String, userId: String) {
+        client.from(NOTIFICATIONS_TABLE).delete {
+            filter {
+                eq("id", notificationId)
+                eq("recipient_id", userId)
+            }
+        }
+        check(
+            client.from(NOTIFICATIONS_TABLE)
+                .select {
+                    filter {
+                        eq("id", notificationId)
+                        eq("recipient_id", userId)
+                    }
+                    limit(1)
+                }
+                .decodeList<CondoNotificationRow>()
+                .isEmpty()
+        ) {
+            "Notification could not be deleted."
+        }
+    }
+
     suspend fun markAllNotificationsRead(
         userId: String,
         categoryNames: Collection<String>

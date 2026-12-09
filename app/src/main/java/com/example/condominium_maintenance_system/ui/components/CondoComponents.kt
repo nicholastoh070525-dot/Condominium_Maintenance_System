@@ -93,7 +93,8 @@ enum class GlyphType {
     SETTINGS,
     MENU,
     EYE,
-    EYE_OFF
+    EYE_OFF,
+    DELETE
 }
 
 internal object SegmentedTabMetrics {
@@ -490,6 +491,25 @@ fun Glyph(
                     style = stroke
                 )
                 line(0.14f, 0.86f, 0.86f, 0.14f)
+            }
+
+            GlyphType.DELETE -> {
+                line(0.22f, 0.28f, 0.78f, 0.28f)
+                path {
+                    moveTo(w * 0.38f, h * 0.18f)
+                    lineTo(w * 0.62f, h * 0.18f)
+                    lineTo(w * 0.67f, h * 0.28f)
+                    lineTo(w * 0.33f, h * 0.28f)
+                    close()
+                }
+                path {
+                    moveTo(w * 0.3f, h * 0.34f)
+                    lineTo(w * 0.35f, h * 0.84f)
+                    lineTo(w * 0.65f, h * 0.84f)
+                    lineTo(w * 0.7f, h * 0.34f)
+                }
+                line(0.44f, 0.44f, 0.45f, 0.72f)
+                line(0.56f, 0.44f, 0.55f, 0.72f)
             }
         }
     }
