@@ -67,6 +67,9 @@
 | Exact CVV focused checks | `123` valid; `1234` invalid | Card rules and input tests pass | Passed |
 | Final full test after restoring CVV rule | All unit tests pass | 118 tests, 0 failures, 0 errors | Passed |
 | Final debug build after restoring CVV rule | APK builds successfully | Build successful | Passed |
+| Sign-in validation focused tests | Blank email/password show specific messages and valid input passes | Auth validation tests pass | Passed |
+| Final full test after sign-in validation | All unit tests pass | 121 tests, 0 failures, 0 errors | Passed |
+| Final debug build after sign-in validation | APK builds successfully | Build successful | Passed |
 
 ### Errors
 | Error | Resolution |

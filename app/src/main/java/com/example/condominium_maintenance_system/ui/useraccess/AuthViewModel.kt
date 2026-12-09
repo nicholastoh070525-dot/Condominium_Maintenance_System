@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.local.AuthSessionStore
 import com.example.condominium_maintenance_system.data.model.RegistrationRules
+import com.example.condominium_maintenance_system.data.model.AuthSignInRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
@@ -69,6 +70,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signIn(email: String, password: String) {
+        val validationMessage = AuthSignInRules.validationMessage(email, password)
+        if (validationMessage != null) {
+            _state.update { it.copy(error = validationMessage, busy = false) }
+            return
+        }
         execute("Signing in…") {
             authRepository.signIn(email, password).getOrThrow()
             val userId = authRepository.currentUserId() ?: error("Account could not be loaded.")

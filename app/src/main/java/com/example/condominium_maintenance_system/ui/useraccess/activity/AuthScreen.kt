@@ -256,7 +256,7 @@ private fun LoginPage(
         Spacer(Modifier.height(10.dp))
         AuthField("Password", password, { password = it }, isPassword = true)
         Spacer(Modifier.height(16.dp))
-        AuthPrimaryButton("Sign in", busy, email.isNotBlank() && password.isNotBlank()) {
+        AuthPrimaryButton("Sign in", busy) {
             onSignIn(email, password)
         }
         Row(

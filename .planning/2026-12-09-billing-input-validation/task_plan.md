@@ -4,7 +4,7 @@
 Every authenticated data page supports pull-to-refresh that reloads page data in place, including resident billing, without changing the current destination.
 
 ## Next Step
-None — CVV is verified as exactly three digits with digits-only feedback.
+None — always-enabled sign-in with blank-field feedback is verified.
 
 ## Current Phase
 Phase 7
@@ -137,6 +137,13 @@ Phase 7
 - [x] Remove the interrupted 3–4 digit test changes
 - [x] Keep CVV validation at exactly three digits
 - [x] Reject four or more digits
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 21: Sign-In Validation
+- [x] Add failing blank-email and blank-password tests
+- [x] Keep the Sign In button available
+- [x] Show specific empty-field feedback after pressing Sign In
 - [x] Run focused tests, full tests, and debug build
 - **Status:** complete
 
