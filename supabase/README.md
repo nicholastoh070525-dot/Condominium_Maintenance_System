@@ -326,6 +326,25 @@ SUPABASE_HOST=reset
 
 Rebuild CondoTrack after changing these values.
 
+## 7. Deploy permanent account deletion
+
+Apply `migrations/202612090004_hard_delete_account.sql`, then deploy the function:
+
+```bash
+supabase db push
+supabase functions deploy delete-account
+```
+
+The function must have `SUPABASE_SERVICE_ROLE_KEY` available in its Supabase
+environment. The service-role key must never be placed in `local.properties` or
+the Android application.
+
+Deletion is limited to the authenticated caller. It permanently removes the
+user's profile, requests, bookings, posts, notifications, device tokens,
+uploaded files, and the billing history for the user's unit before deleting the
+Auth account. The same email may register again as a new account after the
+function completes.
+
 ## Important limitation
 
 Without SQL functions and transactions, duplicate-payment protection is enforced by the app and table constraints. It is suitable for this assignment demonstration but not equivalent to a production-grade atomic payment service.

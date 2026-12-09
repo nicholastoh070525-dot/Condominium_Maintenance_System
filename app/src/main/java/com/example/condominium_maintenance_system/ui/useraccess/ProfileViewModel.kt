@@ -22,6 +22,7 @@ data class ProfileUiState(
     val profiles: List<UserProfile> = emptyList(),
     val loading: Boolean = false,
     val saving: Boolean = false,
+    val deletingAccount: Boolean = false,
     val error: String? = null,
     val message: String? = null
 )
@@ -124,6 +125,39 @@ class ProfileViewModel(
                 _state.update {
                     it.copy(saving = false, error = error.userMessage("Unable to upload avatar."))
                 }
+            }
+        }
+    }
+
+    fun deleteAccount(
+        password: String,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        if (_state.value.deletingAccount) return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(deletingAccount = true, error = null, message = null)
+            }
+            runCatching {
+                authRepository.verifyCurrentAccountPassword(password).getOrThrow()
+                authRepository.deleteOwnAccount().getOrThrow()
+            }.onSuccess {
+                _state.update {
+                    it.copy(
+                        deletingAccount = false,
+                        error = null,
+                        message = null
+                    )
+                }
+                onComplete(true)
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        deletingAccount = false,
+                        error = error.userMessage("Unable to delete your account.")
+                    )
+                }
+                onComplete(false)
             }
         }
     }

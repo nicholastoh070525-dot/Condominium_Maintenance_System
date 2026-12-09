@@ -150,6 +150,7 @@ fun AppNavGraph(
             AuthenticatedCondoTrack(
                 signedInProfile = profile,
                 onSignedOut = authViewModel::signOut,
+                onAccountDeleted = authViewModel::completeAccountDeletion,
                 authError = authState.error,
                 onClearAuthError = authViewModel::clearFeedback,
                 onProfileCached = authViewModel::cacheProfile,
@@ -166,6 +167,7 @@ fun AppNavGraph(
 private fun AuthenticatedCondoTrack(
     signedInProfile: UserProfile,
     onSignedOut: () -> Unit,
+    onAccountDeleted: () -> Unit,
     authError: String?,
     onClearAuthError: () -> Unit,
     onProfileCached: (UserProfile) -> Unit,
@@ -266,6 +268,22 @@ private fun AuthenticatedCondoTrack(
             )
             notificationViewModel.refresh()
         }
+    }
+    val managementRefreshing =
+        profileState.loading ||
+            visitorState.loading ||
+            bookingState.loading ||
+            maintenanceState.loading ||
+            managementBillingState.loading ||
+            notificationState.loading
+
+    fun refreshManagementData() {
+        profileViewModel.load(signedInProfile.id, role)
+        visitorViewModel.load(role, signedInProfile.id)
+        bookingViewModel.load()
+        maintenanceViewModel.refresh()
+        managementBillingViewModel.load()
+        notificationViewModel.refresh()
     }
 
     LaunchedEffect(signedInProfile.id, role, currentProfile.unitId, notificationsEnabled) {
@@ -566,10 +584,16 @@ private fun AuthenticatedCondoTrack(
                     profile = currentProfile,
                     notificationsEnabled = notificationsEnabled,
                     darkMode = darkMode,
+                    deletingAccount = profileState.deletingAccount,
                     onBack = ::goBack,
                     onEditProfile = { navigate(AppDestination.EDIT_PROFILE) },
                     onNotificationsChanged = onNotificationsChanged,
-                    onDarkModeChanged = onDarkModeChanged
+                    onDarkModeChanged = onDarkModeChanged,
+                    onDeleteAccount = { password ->
+                        profileViewModel.deleteAccount(password) { deleted ->
+                            if (deleted) onAccountDeleted()
+                        }
+                    }
                 )
 
                 AppDestination.EDIT_PROFILE -> EditProfileScreen(
@@ -606,7 +630,11 @@ private fun AuthenticatedCondoTrack(
                     initialTaskId = focusedMaintenanceTaskId,
                     onBack = ::goBack,
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
-                    onRefresh = maintenanceViewModel::refresh,
+                            onRefresh = if (role == UserRole.MANAGEMENT) {
+                                ::refreshManagementData
+                            } else {
+                                maintenanceViewModel::refresh
+                            },
                     onUpdateRequest = { request, update ->
                         maintenanceViewModel.updateRequest(request, update, context.contentResolver) {
                             val statusLabel = update.status.replace('_', ' ').lowercase()
@@ -703,6 +731,11 @@ private fun AuthenticatedCondoTrack(
                     loading = bookingState.loading,
                     processingId = bookingState.processingId,
                     onBack = ::goBack,
+                        onRefresh = if (role == UserRole.MANAGEMENT) {
+                            ::refreshManagementData
+                        } else {
+                            bookingViewModel::load
+                        },
                     onAddBooking = { booking ->
                         bookingViewModel.add(currentProfile, booking) {
                             emitNotification(
@@ -938,7 +971,9 @@ private fun AuthenticatedCondoTrack(
 
                 AppDestination.USER_DIRECTORY -> UserDirectoryScreen(
                     profiles = profileState.profiles,
-                    onBack = ::goBack
+                    onBack = ::goBack,
+                    refreshing = managementRefreshing,
+                    onRefresh = ::refreshManagementData
                 )
 
                 AppDestination.PENDING_ACTIONS -> PendingActionsScreen(
@@ -949,6 +984,8 @@ private fun AuthenticatedCondoTrack(
                     maintenanceProcessingId = maintenanceState.processingId,
                     bookingProcessingId = bookingState.processingId,
                     onBack = ::goBack,
+                    refreshing = managementRefreshing,
+                    onRefresh = ::refreshManagementData,
                     onVisitorDecision = { visitor, status ->
                         visitorViewModel.review(visitor, status, role, currentProfile.id) {
                             emitNotification(
@@ -990,7 +1027,9 @@ private fun AuthenticatedCondoTrack(
                     bookings = bookingState.bookings,
                     maintenanceRequests = maintenanceState.requests,
                     bills = managementBillingState.paidBills,
-                    onBack = ::goBack
+                    onBack = ::goBack,
+                    refreshing = managementRefreshing,
+                    onRefresh = ::refreshManagementData
                 )
 
                 AppDestination.CREATE_BILLS -> CreateBillsScreen(

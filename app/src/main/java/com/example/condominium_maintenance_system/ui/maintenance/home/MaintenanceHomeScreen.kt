@@ -99,6 +99,7 @@ import com.example.condominium_maintenance_system.ui.components.InfoBanner
 import com.example.condominium_maintenance_system.ui.components.LoadingCard
 import com.example.condominium_maintenance_system.ui.components.PillTone
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
+import com.example.condominium_maintenance_system.ui.components.PullRefreshContainer
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
@@ -236,11 +237,16 @@ fun RequestsScreen(
                 }
             }
         )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        PullRefreshContainer(
+            refreshing = loading,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             item {
                 MaintenancePageIntro(
                     title = if (role == UserRole.RESIDENT) "Your maintenance"
@@ -469,6 +475,7 @@ fun RequestsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
