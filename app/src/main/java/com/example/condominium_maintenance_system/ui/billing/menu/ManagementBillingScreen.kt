@@ -36,13 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.BillingRules
@@ -351,19 +349,26 @@ fun CreateBillsScreen(
     onIssue: (String, String) -> Unit
 ) {
     var amount by remember { mutableStateOf("") }
-    var dueDateDigits by remember { mutableStateOf("") }
+    var dueDateField by remember { mutableStateOf(TextFieldValue("")) }
     var showReview by remember { mutableStateOf(false) }
     var showMonthPicker by remember { mutableStateOf(false) }
+    val dueDateInput = dueDateField.text
 
     val selectedUnits = units
     val existingUnitIds = existingBills.mapTo(mutableSetOf()) { it.unitId }
     val newUnits = selectedUnits.filterNot { it.id in existingUnitIds }
     val skipped = selectedUnits.size - newUnits.size
-    val parsedAmount = amount.toDoubleOrNull()
-    val dueDate = BillingRules.formatDueDateInput(dueDateDigits)
+    val amountError = amount.takeIf { it.isNotEmpty() }?.let(BillingRules::billAmountError)
+    val dueDateValidationError =
+        dueDateInput.takeIf { it.isNotEmpty() }?.let(BillingRules::billDueDateError)
+    val dueDateError = dueDateValidationError?.takeIf {
+        BillingRules.shouldShowBillDueDateError(dueDateInput)
+    }
+    val parsedAmount = amount.trim().toDoubleOrNull()?.takeIf { amountError == null }
+    val hasValidDueDate = dueDateInput.isNotBlank() && dueDateValidationError == null
     val canReview = newUnits.isNotEmpty() &&
-        parsedAmount != null && parsedAmount > 0 &&
-        BillingRules.parseDueDate(dueDate) != null &&
+        parsedAmount != null &&
+        hasValidDueDate &&
         !loading
 
     Column(Modifier.fillMaxSize()) {
@@ -423,11 +428,14 @@ fun CreateBillsScreen(
             item {
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it.filter { char -> char.isDigit() || char == '.' } },
+                    onValueChange = { amount = it },
                     label = { Text("Amount per unit") },
                     prefix = { Text("RM ") },
-                    supportingText = { Text("Enter an amount greater than zero") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    supportingText = {
+                        Text(amountError ?: "Maximum RM9999 per unit.")
+                    },
+                    isError = amountError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(15.dp)
@@ -435,13 +443,25 @@ fun CreateBillsScreen(
             }
             item {
                 OutlinedTextField(
-                    value = dueDateDigits,
-                    onValueChange = { dueDateDigits = it.filter(Char::isDigit).take(8) },
+                    value = dueDateField,
+                    onValueChange = {
+                        val change = BillingRules.applyBillDueDateInputChange(
+                            previous = dueDateField.text,
+                            proposed = it.text,
+                            proposedCursor = it.selection.end
+                        )
+                        dueDateField = it.copy(
+                            text = change.text,
+                            selection = TextRange(change.cursorPosition)
+                        )
+                    },
                     label = { Text("Due date") },
                     placeholder = { Text("DD/MM/YYYY") },
-                    visualTransformation = BillingDateVisualTransformation,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("Example: 15/11/2026") },
+                    supportingText = {
+                        Text(dueDateError ?: "Example: 15/11/2026")
+                    },
+                    isError = dueDateError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(15.dp)
@@ -499,7 +519,7 @@ fun CreateBillsScreen(
                     enabled = !saving,
                     onClick = {
                         showReview = false
-                        onIssue(amount, BillingRules.formatDueDateInput(dueDateDigits))
+                        onIssue(amount, dueDateInput.trim())
                     }
                 ) {
                     Text(if (saving) "Issuing…" else "Issue bills")
@@ -598,23 +618,3 @@ private fun money(amount: Double): String =
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }.format(amount)
-
-private object BillingDateVisualTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val transformed = BillingRules.formatDueDateInput(text.text)
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = when {
-                offset <= 2 -> offset
-                offset <= 4 -> offset + 1
-                else -> offset + 2
-            }.coerceAtMost(transformed.length)
-
-            override fun transformedToOriginal(offset: Int): Int = when {
-                offset <= 2 -> offset
-                offset <= 5 -> offset - 1
-                else -> offset - 2
-            }.coerceIn(0, text.length)
-        }
-        return TransformedText(AnnotatedString(transformed), mapping)
-    }
-}

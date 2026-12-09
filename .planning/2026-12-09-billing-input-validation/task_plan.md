@@ -1,0 +1,146 @@
+# Task Plan: Management Billing Input Validation
+
+## Goal
+Every authenticated data page supports pull-to-refresh that reloads page data in place, including resident billing, without changing the current destination.
+
+## Next Step
+None — digits-only feedback for card number, MM/YY, and CVV is verified.
+
+## Current Phase
+Phase 7
+
+## Phases
+
+### Phase 1: Requirements & Discovery
+- [x] Understand user intent
+- [x] Identify constraints
+- [x] Document in findings.md
+- **Status:** complete
+
+### Phase 2: Planning & Structure
+- [x] Define approach
+- [x] Create project structure
+- **Status:** complete
+
+### Phase 3: Implementation
+- [x] Add failing validation tests
+- [x] Implement rules across UI, ViewModel, and repository
+- **Status:** complete
+
+### Phase 4: Testing & Verification
+- [x] Verify requirements met
+- [x] Document test results
+- **Status:** complete
+
+### Phase 5: Delivery
+- [x] Review outputs
+- [x] Deliver to user
+- **Status:** complete
+
+### Phase 6: All-Page Refresh Discovery
+- [x] Map authenticated destinations and existing refresh support
+- [x] Identify resident and management data loaders
+- **Status:** complete
+
+### Phase 7: All-Page Refresh Implementation
+- [x] Add failing refresh-plan tests
+- [x] Add role-aware data reload coordinator
+- [x] Add pull-to-refresh to pages without it
+- [x] Keep refresh on the current destination
+- [x] Delay due-date errors until the typed value is actually invalid
+- **Status:** complete
+
+### Phase 8: Verification
+- [x] Run focused tests
+- [x] Run full unit tests and debug build
+- [x] Confirm no navigation is triggered by refresh
+- **Status:** complete
+
+### Phase 9: Delivery
+- [x] Review diff
+- [x] Report refresh behavior and verification
+- **Status:** complete
+
+### Phase 10: Due-Date Separator Generation
+- [x] Add failing separator-generation tests
+- [x] Auto-format typed digits as `DD/MM/YYYY`
+- [x] Preserve invalid characters for validation
+- [x] Run full tests and debug build
+- **Status:** complete
+
+### Phase 11: Correct Due-Date Separator Boundaries
+- [x] Insert `/` immediately after the day and month
+- [x] Keep cursor-aware field state
+- [x] Make Backspace remove generated separators correctly
+- [x] Run full tests and debug build
+- **Status:** complete
+
+### Phase 12: Manual Separators And Completed-Date Formatting
+- [x] Allow users to type `/` manually
+- [x] Format eight unseparated digits when complete
+- [x] Preserve cursor and editing behavior
+- [x] Run full tests and debug build
+- **Status:** complete
+
+### Phase 13: Card Expiry Month Validation
+- [x] Add failing month `01`–`12` boundary tests
+- [x] Flag invalid expiry months while typing
+- [x] Keep Pay blocked for invalid expiry
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 14: Card Expiry Five-Year Range
+- [x] Add failing maximum-year tests
+- [x] Cap expiry at the current month plus five years
+- [x] Flag out-of-range expiry while typing
+- [x] Reject invalid compact month input
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 15: Card Expiry Fourth-Digit Input
+- [x] Reproduce the missing final digit after the displayed slash
+- [x] Store four expiry digits separately from the visual separator
+- [x] Preserve caret position
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 16: Specific Expiry Month Message
+- [x] Add failing exact-message test for month `13`
+- [x] Show "Month cannot be greater than 12."
+- [x] Preserve the five-year year-range message
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 17: Card Number Character Validation
+- [x] Add failing symbol/character tests
+- [x] Make card number validation digits-only
+- [x] Show the card-number error while typing
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 18: Digits-Only Card Number Message
+- [x] Add failing exact-message test
+- [x] Show "Only digits are allowed." for non-digits
+- [x] Keep the 16-digit message for incomplete numeric input
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 19: Digits-Only MM/YY And CVV Messages
+- [x] Add failing exact-message checks
+- [x] Show "Only digits are allowed." for invalid MM/YY characters
+- [x] Show "Only digits are allowed." for invalid CVV characters
+- [x] Keep length and range-specific messages
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+## Decisions Made
+| Decision | Rationale |
+|----------|-----------|
+| Keep entered characters in Create Bills fields | The user wants validation feedback instead of silent input filtering. |
+| Centralize validation in `BillingRules` | UI, ViewModel, and repository should enforce the same RM9999 rule. |
+| Keep pull-to-refresh gesture-based | Refresh is triggered by pulling down and never by a navigation action. |
+| Refresh all user-scoped data together | A new bill, booking, request, or notice should appear even when it was created outside the current page. |
+
+## Errors Encountered
+| Error | Resolution |
+|-------|------------|

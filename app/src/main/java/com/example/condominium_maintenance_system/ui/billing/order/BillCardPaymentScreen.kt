@@ -68,12 +68,15 @@ fun BillCardPaymentScreen(
         cardholderName = cardholderName
     )
     val validation = CardPaymentRules.validate(fields, Calendar.getInstance())
-    val cardNumberHasInvalidCharacters = cardNumber.text.any {
-        !it.isDigit() && it != ' ' && it != '-'
-    }
+    val expiryError = CardPaymentRules.expiryErrorMessage(expiry.text)
+    val cvvError = CardPaymentRules.cvvErrorMessage(cvv)
+    val cardNumberHasInvalidCharacters =
+        CardPaymentRules.hasInvalidCardNumberCharacters(cardNumber.text)
     val expiryHasInvalidCharacters = expiry.text.any {
         !it.isDigit() && it != '/'
     }
+    val expiryHasInvalidMonth = CardPaymentRules.hasInvalidExpiryMonth(expiry.text)
+    val expiryHasCompleteInput = expiry.text.count(Char::isDigit) >= 4
     val cvvHasInvalidCharacters = cvv.any { !it.isDigit() }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -157,15 +160,25 @@ fun BillCardPaymentScreen(
                             OutlinedTextField(
                                 value = expiry,
                                 onValueChange = { value ->
-                                    expiry = value.limitedInput(EXPIRY_INPUT_LENGTH)
+                                    expiry = value.expiryInput(EXPIRY_INPUT_LENGTH)
                                     showErrors = false
                                 },
                                 label = { Text("MM/YY") },
                                 singleLine = true,
-                                isError = (showErrors || expiryHasInvalidCharacters) &&
+                                isError = (
+                                    showErrors ||
+                                        expiryHasInvalidCharacters ||
+                                        expiryHasInvalidMonth ||
+                                        expiryHasCompleteInput
+                                    ) &&
                                     validation.expiryError != null,
-                                supportingText = if (showErrors || expiryHasInvalidCharacters) {
-                                    validation.expiryError?.let { error -> { Text(error) } }
+                                supportingText = if (
+                                    showErrors ||
+                                    expiryHasInvalidCharacters ||
+                                    expiryHasInvalidMonth ||
+                                    expiryHasCompleteInput
+                                ) {
+                                    expiryError?.let { error -> { Text(error) } }
                                 } else {
                                     null
                                 },
@@ -185,7 +198,7 @@ fun BillCardPaymentScreen(
                                 isError = (showErrors || cvvHasInvalidCharacters) &&
                                     validation.cvvError != null,
                                 supportingText = if (showErrors || cvvHasInvalidCharacters) {
-                                    validation.cvvError?.let { error -> { Text(error) } }
+                                    cvvError?.let { error -> { Text(error) } }
                                 } else {
                                     null
                                 },
@@ -256,6 +269,18 @@ internal fun TextFieldValue.limitedInput(maxCharacters: Int): TextFieldValue {
     return copy(
         text = limitedText,
         selection = TextRange(selection.start.coerceAtMost(limitedText.length))
+    )
+}
+
+internal fun TextFieldValue.expiryInput(maxDigits: Int): TextFieldValue {
+    if (text.any { !it.isDigit() && it != '/' }) {
+        return limitedInput(maxDigits)
+    }
+    val digits = text.filter(Char::isDigit).take(maxDigits)
+    val cursorDigits = text.take(selection.end).count(Char::isDigit)
+    return copy(
+        text = digits,
+        selection = TextRange(cursorDigits.coerceIn(0, digits.length))
     )
 }
 

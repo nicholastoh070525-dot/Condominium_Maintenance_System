@@ -7,6 +7,7 @@ import com.example.condominium_maintenance_system.ui.billing.order.CardNumberOff
 import com.example.condominium_maintenance_system.ui.billing.order.CardNumberVisualTransformation
 import com.example.condominium_maintenance_system.ui.billing.order.ExpiryOffsetMapping
 import com.example.condominium_maintenance_system.ui.billing.order.ExpiryVisualTransformation
+import com.example.condominium_maintenance_system.ui.billing.order.expiryInput
 import com.example.condominium_maintenance_system.ui.billing.order.limitedInput
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -57,6 +58,23 @@ class CardPaymentInputTest {
         )
         assertEquals(4, ExpiryOffsetMapping.originalToTransformed(3))
         assertEquals(3, ExpiryOffsetMapping.transformedToOriginal(4))
+    }
+
+    @Test
+    fun expiryAcceptsTheFourthDigitAfterTheDisplayedSlash() {
+        val input = TextFieldValue(
+            text = "12/31",
+            selection = TextRange(5)
+        )
+
+        val sanitized = input.expiryInput(4)
+
+        assertEquals("1231", sanitized.text)
+        assertEquals(TextRange(4), sanitized.selection)
+        assertEquals(
+            "12/31",
+            ExpiryVisualTransformation.filter(AnnotatedString(sanitized.text)).text.text
+        )
     }
 
     @Test

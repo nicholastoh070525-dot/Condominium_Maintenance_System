@@ -10,6 +10,7 @@ import java.util.Locale
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -166,6 +167,84 @@ class BillingRulesTest {
         assertEquals("15/11", BillingRules.formatDueDateInput("1511"))
         assertEquals("15/11/2026", BillingRules.formatDueDateInput("15112026"))
         assertEquals("15/11/2026", BillingRules.formatDueDateInput("15/11/202699"))
+    }
+
+    @Test
+    fun managementBillAmountRejectsValuesAboveRm9999() {
+        assertNull(BillingRules.billAmountError("9999"))
+        assertEquals(
+            "Amount per unit cannot exceed RM9999.",
+            BillingRules.billAmountError("9999.01")
+        )
+    }
+
+    @Test
+    fun managementBillAmountReportsTextAndNonPositiveValues() {
+        assertEquals("Enter a valid amount.", BillingRules.billAmountError("RM 285"))
+        assertEquals("Enter an amount greater than zero.", BillingRules.billAmountError("0"))
+        assertEquals("Enter an amount greater than zero.", BillingRules.billAmountError("-1"))
+    }
+
+    @Test
+    fun managementDueDateReportsCharactersSymbolsAndInvalidCalendarDates() {
+        assertNull(BillingRules.billDueDateError("29/02/2024"))
+        assertEquals(
+            "Enter a valid due date as DD/MM/YYYY.",
+            BillingRules.billDueDateError("29/02/2026")
+        )
+        assertEquals(
+            "Enter a valid due date as DD/MM/YYYY.",
+            BillingRules.billDueDateError("15-11-2026")
+        )
+        assertEquals(
+            "Enter a valid due date as DD/MM/YYYY.",
+            BillingRules.billDueDateError("abc")
+        )
+    }
+
+    @Test
+    fun managementDueDateErrorWaitsForCompleteInvalidInput() {
+        assertFalse(BillingRules.shouldShowBillDueDateError("15"))
+        assertFalse(BillingRules.shouldShowBillDueDateError("15/11"))
+        assertTrue(BillingRules.shouldShowBillDueDateError("abc"))
+        assertTrue(BillingRules.shouldShowBillDueDateError("15-11-2026"))
+        assertTrue(BillingRules.shouldShowBillDueDateError("29/02/2026"))
+    }
+
+    @Test
+    fun managementDueDateAcceptsManualSeparatorsAndFormatsCompleteDigits() {
+        assertEquals("15", BillingRules.formatBillDueDateInput("15"))
+        assertEquals("151", BillingRules.formatBillDueDateInput("151"))
+        assertEquals("15/1", BillingRules.formatBillDueDateInput("15/1"))
+        assertEquals("15/11", BillingRules.formatBillDueDateInput("15/11"))
+        assertEquals("15/11/2026", BillingRules.formatBillDueDateInput("15112026"))
+        assertEquals("15/11/2026", BillingRules.formatBillDueDateInput("15/11/2026"))
+        assertEquals("15a/11", BillingRules.formatBillDueDateInput("15a/11"))
+    }
+
+    @Test
+    fun managementDueDateBackspaceRemovesManualSeparatorOnly() {
+        assertEquals("15", BillingRules.updateBillDueDateInput("15/", "15"))
+        assertEquals("15/11", BillingRules.updateBillDueDateInput("15/11/", "15/11"))
+    }
+
+    @Test
+    fun managementDueDateAllowsReplacingTheMonthWithoutMovingCursorToEnd() {
+        val selection = BillingRules.applyBillDueDateInputChange(
+            previous = "12/03/2026",
+            proposed = "12/03/2026",
+            proposedCursor = 4
+        )
+        assertEquals("12/03/2026", selection.text)
+        assertEquals(4, selection.cursorPosition)
+
+        val replacement = BillingRules.applyBillDueDateInputChange(
+            previous = "12/03/2026",
+            proposed = "12/02/2026",
+            proposedCursor = 5
+        )
+        assertEquals("12/02/2026", replacement.text)
+        assertEquals(5, replacement.cursorPosition)
     }
 
     @Test

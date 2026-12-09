@@ -48,6 +48,7 @@ import com.example.condominium_maintenance_system.data.repository.NotificationRe
 import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
+import com.example.condominium_maintenance_system.ui.components.PullRefreshContainer
 import com.example.condominium_maintenance_system.navigation.AppNavigationState
 import com.example.condominium_maintenance_system.navigation.NavigationDestinationRules
 import com.example.condominium_maintenance_system.navigation.VisitorParkingTab
@@ -115,6 +116,14 @@ private val appNavigationStateSaver = listSaver<AppNavigationState, String>(
             )
         }
     }
+)
+
+private val screenOwnedRefreshDestinations = setOf(
+    AppDestination.MAINTENANCE,
+    AppDestination.BOOKINGS,
+    AppDestination.USER_DIRECTORY,
+    AppDestination.PENDING_ACTIONS,
+    AppDestination.APPROVED_OUTCOMES
 )
 
 @Composable
@@ -269,21 +278,32 @@ private fun AuthenticatedCondoTrack(
             notificationViewModel.refresh()
         }
     }
-    val managementRefreshing =
+    val authenticatedRefreshing =
         profileState.loading ||
             visitorState.loading ||
             bookingState.loading ||
             maintenanceState.loading ||
+            lostFoundState.loading ||
+            notificationState.loading ||
+            billingState.loading ||
             managementBillingState.loading ||
-            notificationState.loading
+            billingState.paying ||
+            managementBillingState.saving ||
+            managementBillingState.deletingBills
 
-    fun refreshManagementData() {
+    fun refreshCurrentUserData() {
         profileViewModel.load(signedInProfile.id, role)
         visitorViewModel.load(role, signedInProfile.id)
         bookingViewModel.load()
-        maintenanceViewModel.refresh()
-        managementBillingViewModel.load()
-        notificationViewModel.refresh()
+        maintenanceViewModel.load(role, signedInProfile.id, currentProfile.unitCode)
+        lostFoundViewModel.load()
+        notificationViewModel.load(currentProfile)
+        when (role) {
+            UserRole.RESIDENT -> {
+                currentProfile.unitId?.let(billingViewModel::load)
+            }
+            UserRole.MANAGEMENT -> managementBillingViewModel.load()
+        }
     }
 
     LaunchedEffect(signedInProfile.id, role, currentProfile.unitId, notificationsEnabled) {
@@ -487,7 +507,10 @@ private fun AuthenticatedCondoTrack(
             }
         }
     ) { innerPadding ->
-        Box(
+        PullRefreshContainer(
+            refreshing = authenticatedRefreshing,
+            onRefresh = ::refreshCurrentUserData,
+            enabled = destination !in screenOwnedRefreshDestinations,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -630,11 +653,7 @@ private fun AuthenticatedCondoTrack(
                     initialTaskId = focusedMaintenanceTaskId,
                     onBack = ::goBack,
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
-                            onRefresh = if (role == UserRole.MANAGEMENT) {
-                                ::refreshManagementData
-                            } else {
-                                maintenanceViewModel::refresh
-                            },
+                    onRefresh = ::refreshCurrentUserData,
                     onUpdateRequest = { request, update ->
                         maintenanceViewModel.updateRequest(request, update, context.contentResolver) {
                             val statusLabel = update.status.replace('_', ' ').lowercase()
@@ -731,11 +750,7 @@ private fun AuthenticatedCondoTrack(
                     loading = bookingState.loading,
                     processingId = bookingState.processingId,
                     onBack = ::goBack,
-                        onRefresh = if (role == UserRole.MANAGEMENT) {
-                            ::refreshManagementData
-                        } else {
-                            bookingViewModel::load
-                        },
+                    onRefresh = ::refreshCurrentUserData,
                     onAddBooking = { booking ->
                         bookingViewModel.add(currentProfile, booking) {
                             emitNotification(
@@ -972,8 +987,8 @@ private fun AuthenticatedCondoTrack(
                 AppDestination.USER_DIRECTORY -> UserDirectoryScreen(
                     profiles = profileState.profiles,
                     onBack = ::goBack,
-                    refreshing = managementRefreshing,
-                    onRefresh = ::refreshManagementData
+                    refreshing = authenticatedRefreshing,
+                    onRefresh = ::refreshCurrentUserData
                 )
 
                 AppDestination.PENDING_ACTIONS -> PendingActionsScreen(
@@ -984,8 +999,8 @@ private fun AuthenticatedCondoTrack(
                     maintenanceProcessingId = maintenanceState.processingId,
                     bookingProcessingId = bookingState.processingId,
                     onBack = ::goBack,
-                    refreshing = managementRefreshing,
-                    onRefresh = ::refreshManagementData,
+                    refreshing = authenticatedRefreshing,
+                    onRefresh = ::refreshCurrentUserData,
                     onVisitorDecision = { visitor, status ->
                         visitorViewModel.review(visitor, status, role, currentProfile.id) {
                             emitNotification(
@@ -1028,8 +1043,8 @@ private fun AuthenticatedCondoTrack(
                     maintenanceRequests = maintenanceState.requests,
                     bills = managementBillingState.paidBills,
                     onBack = ::goBack,
-                    refreshing = managementRefreshing,
-                    onRefresh = ::refreshManagementData
+                    refreshing = authenticatedRefreshing,
+                    onRefresh = ::refreshCurrentUserData
                 )
 
                 AppDestination.CREATE_BILLS -> CreateBillsScreen(
