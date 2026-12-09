@@ -64,6 +64,9 @@
 | MM/YY and CVV focused checks | Invalid characters show "Only digits are allowed." | Card rules and input tests pass | Passed |
 | Final full test after MM/YY and CVV messages | All unit tests pass | 118 tests, 0 failures, 0 errors | Passed |
 | Final debug build after MM/YY and CVV messages | APK builds successfully | Build successful | Passed |
+| Exact CVV focused checks | `123` valid; `1234` invalid | Card rules and input tests pass | Passed |
+| Final full test after restoring CVV rule | All unit tests pass | 118 tests, 0 failures, 0 errors | Passed |
+| Final debug build after restoring CVV rule | APK builds successfully | Build successful | Passed |
 
 ### Errors
 | Error | Resolution |

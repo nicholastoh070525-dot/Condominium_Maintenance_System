@@ -4,7 +4,7 @@
 Every authenticated data page supports pull-to-refresh that reloads page data in place, including resident billing, without changing the current destination.
 
 ## Next Step
-None — digits-only feedback for card number, MM/YY, and CVV is verified.
+None — CVV is verified as exactly three digits with digits-only feedback.
 
 ## Current Phase
 Phase 7
@@ -130,6 +130,13 @@ Phase 7
 - [x] Show "Only digits are allowed." for invalid MM/YY characters
 - [x] Show "Only digits are allowed." for invalid CVV characters
 - [x] Keep length and range-specific messages
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 20: Restore Exact Three-Digit CVV
+- [x] Remove the interrupted 3–4 digit test changes
+- [x] Keep CVV validation at exactly three digits
+- [x] Reject four or more digits
 - [x] Run focused tests, full tests, and debug build
 - **Status:** complete
 

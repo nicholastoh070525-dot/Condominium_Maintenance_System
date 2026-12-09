@@ -114,9 +114,11 @@ class CardPaymentRulesTest {
     }
 
     @Test
-    fun cvvMustBeThreeDigitsAndNameIsRequired() {
+    fun cvvMustBeExactlyThreeDigitsAndNameIsRequired() {
         assertTrue(CardPaymentRules.isValidCvv("123"))
         assertFalse(CardPaymentRules.isValidCvv("12"))
+        assertFalse(CardPaymentRules.isValidCvv("1234"))
+        assertFalse(CardPaymentRules.isValidCvv("12345"))
         assertFalse(CardPaymentRules.isValidCvv("12a"))
         assertFalse(CardPaymentRules.isValidCvv("1@3"))
         assertEquals("Only digits are allowed.", CardPaymentRules.cvvErrorMessage("12a"))

@@ -3,6 +3,7 @@ package com.example.condominium_maintenance_system
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.condominium_maintenance_system.data.model.CardPaymentRules
 import com.example.condominium_maintenance_system.ui.billing.order.CardNumberOffsetMapping
 import com.example.condominium_maintenance_system.ui.billing.order.CardNumberVisualTransformation
 import com.example.condominium_maintenance_system.ui.billing.order.ExpiryOffsetMapping
@@ -110,7 +111,7 @@ class CardPaymentInputTest {
             text = "12309",
             selection = TextRange(5)
         ).limitedInput(4)
-        val cvv = "1234".take(3)
+        val cvv = "12345".take(CardPaymentRules.CVV_LENGTH)
 
         assertEquals("5316531653165316", cardNumber.text)
         assertEquals(TextRange(16), cardNumber.selection)
