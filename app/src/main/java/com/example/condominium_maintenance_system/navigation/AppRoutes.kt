@@ -6,6 +6,7 @@ enum class AppDestination {
     MAINTENANCE,
     BOOKINGS,
     LOST_FOUND,
+    LOST_FOUND_DETAIL,
     ANNOUNCEMENTS,
     BILLING,
     BILL_CHECKOUT,

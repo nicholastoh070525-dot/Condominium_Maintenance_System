@@ -18,7 +18,6 @@ import com.example.condominium_maintenance_system.ui.components.*
 import com.example.condominium_maintenance_system.ui.theme.*
 import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.data.model.LostFoundItem
-import com.example.condominium_maintenance_system.data.model.LostFoundComment
 import com.example.condominium_maintenance_system.data.model.UserProfile
 
 private enum class BoardFilter(val label: String) {
@@ -60,31 +59,18 @@ fun CommunityScreen(
     loading: Boolean,
     onBack: () -> Unit,
     onAddPost: (kind: String, title: String, description: String, contact: String, onPosted: () -> Unit) -> Unit,
-    onMarkResolved: (LostFoundItem) -> Unit,
-    onDeletePost: (LostFoundItem) -> Unit,
-    onAddComment: (LostFoundItem, String) -> Unit,
-    onDeleteComment: (LostFoundComment) -> Unit
+    onOpenPost: (LostFoundItem) -> Unit
 ) {
     val role = currentProfile.role
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(BoardFilter.ALL) }
-    var expandedId by remember { mutableStateOf<String?>(null) }
     var showNewPost by remember { mutableStateOf(false) }
-    var itemToDelete by remember { mutableStateOf<LostFoundItem?>(null) }
-    var itemToResolve by remember { mutableStateOf<LostFoundItem?>(null) }
-    var commentToDelete by remember { mutableStateOf<LostFoundComment?>(null) }
 
     val visibleItems = items.filter {
         it.fitsFilter(filter, currentProfile.id) && it.fitsSearch(search)
     }
 
     val listState = rememberLazyListState()
-
-    LaunchedEffect(expandedId) {
-        val id = expandedId ?: return@LaunchedEffect
-        val index = visibleItems.indexOfFirst { it.id == id }
-        if (index >= 0) listState.animateScrollToItem(4 + index)
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -155,14 +141,7 @@ fun CommunityScreen(
                 PostCard(
                     item = item,
                     profile = currentProfile,
-                    expanded = expandedId == item.id,
-                    onToggleComments = {
-                        expandedId = if (expandedId == item.id) null else item.id
-                    },
-                    onMarkResolved = { itemToResolve = item },
-                    onDelete = { itemToDelete = item },
-                    onAddComment = { text -> onAddComment(item, text) },
-                    onDeleteComment = { commentToDelete = it }
+                    onClick = { onOpenPost(item) }
                 )
             }
             if (visibleItems.isEmpty() && !loading) {
@@ -188,82 +167,6 @@ fun CommunityScreen(
         )
     }
 
-    itemToResolve?.let { target ->
-        val returned = target.kind == "Found"
-        AlertDialog(
-            onDismissRequest = { itemToResolve = null },
-            title = { Text(if (returned) "Mark as returned?" else "Mark as claimed?") },
-            text = {
-                Text(
-                    if (returned) {
-                        "Confirm that \"${target.title}\" has been returned to its owner. This cannot be undone."
-                    } else {
-                        "Confirm that you have got \"${target.title}\" back. This cannot be undone."
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onMarkResolved(target)
-                        itemToResolve = null
-                    }
-                ) {
-                    Text("Confirm")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { itemToResolve = null }) { Text("Cancel") }
-            },
-            shape = RoundedCornerShape(24.dp)
-        )
-    }
-
-    itemToDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { itemToDelete = null },
-            title = { Text("Delete this post?") },
-            text = { Text("\"${target.title}\" and its comments will be removed for everyone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeletePost(target)
-                        itemToDelete = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { itemToDelete = null }) { Text("Keep post") }
-            },
-            shape = RoundedCornerShape(24.dp)
-        )
-    }
-
-    commentToDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { commentToDelete = null },
-            title = { Text("Delete this comment?") },
-            text = { Text("The comment will be removed for everyone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteComment(target)
-                        commentToDelete = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { commentToDelete = null }) { Text("Cancel") }
-            },
-            shape = RoundedCornerShape(24.dp)
-        )
-    }
 }
 
 @Composable
@@ -296,12 +199,7 @@ private fun ComposerCard(isManagement: Boolean, onClick: () -> Unit) {
 private fun PostCard(
     item: LostFoundItem,
     profile: UserProfile,
-    expanded: Boolean,
-    onToggleComments: () -> Unit,
-    onMarkResolved: () -> Unit,
-    onDelete: () -> Unit,
-    onAddComment: (String) -> Unit,
-    onDeleteComment: (LostFoundComment) -> Unit
+    onClick: () -> Unit
 ) {
     val resolved = item.isResolved()
     val mine = item.authorId == profile.id
@@ -311,7 +209,12 @@ private fun PostCard(
         "Your post".takeIf { mine }
     ).joinToString(" · ")
 
-    CondoCard(modifier = Modifier.alpha(if (resolved) 0.7f else 1f)) {
+    CondoCard(
+        modifier = Modifier
+            .alpha(if (resolved) 0.72f else 1f)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+    ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -363,152 +266,35 @@ private fun PostCard(
         Spacer(Modifier.height(6.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onToggleComments) {
-                Text(
-                    when {
-                        expanded -> "Hide comments"
-                        commentCount == 0 -> "Add a comment"
-                        commentCount == 1 -> "1 comment"
-                        else -> "$commentCount comments"
-                    }
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (item.canDelete(profile)) {
-                TextButton(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
-                }
-            }
-        }
-        if (item.canMarkResolved(profile)) {
-            PrimaryActionButton(
-                text = if (item.kind == "Found") "Mark as returned" else "Mark as claimed",
-                modifier = Modifier.padding(top = 2.dp)
-            ) { onMarkResolved() }
-        }
-        if (expanded) {
-            Spacer(Modifier.height(12.dp))
-            CommentsSection(
-                item = item,
-                profile = profile,
-                mine = mine,
-                onAddComment = onAddComment,
-                onDeleteComment = onDeleteComment
-            )
-        }
-    }
-}
-
-@Composable
-private fun CommentsSection(
-    item: LostFoundItem,
-    profile: UserProfile,
-    mine: Boolean,
-    onAddComment: (String) -> Unit,
-    onDeleteComment: (LostFoundComment) -> Unit
-) {
-    var draft by remember(item.id) { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (item.comments.isEmpty()) {
             Text(
-                "No comments yet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        item.comments.forEach { comment ->
-            CommentRow(
-                comment = comment,
-                mine = comment.authorId == profile.id,
-                canDelete = comment.canDelete(profile),
-                onDelete = { onDeleteComment(comment) }
-            )
-        }
-        if (!mine) {
-            Text(
-                "Want to get in touch? Leave a comment with your contact.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { if (it.length <= 200) draft = it },
-                placeholder = { Text("Write a comment…") },
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp)
-            )
-            Button(
-                onClick = {
-                    val text = draft.trim()
-                    draft = ""
-                    onAddComment(text)
+                when (commentCount) {
+                    0 -> "No comments yet"
+                    1 -> "1 comment"
+                    else -> "$commentCount comments"
                 },
-                enabled = draft.isNotBlank(),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Send")
-            }
-        }
-    }
-}
-
-@Composable
-private fun CommentRow(
-    comment: LostFoundComment,
-    mine: Boolean,
-    canDelete: Boolean,
-    onDelete: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (mine) 0.5f else 0.25f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp)
-        ) {
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.weight(1f))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (comment.authorRole == UserRole.MANAGEMENT) {
-                    StatusPill("Management", PillTone.PURPLE)
-                } else {
-                    Text(
-                        if (mine) "You" else "Resident",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
                 Text(
-                    timeAgo(comment.createdAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Open post",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.weight(1f))
-                if (canDelete) {
-                    Text(
-                        "Delete",
-                        modifier = Modifier
-                            .clickable(onClick = onDelete)
-                            .padding(4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                Glyph(
+                    type = GlyphType.BACK,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .rotate(180f)
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(comment.body, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

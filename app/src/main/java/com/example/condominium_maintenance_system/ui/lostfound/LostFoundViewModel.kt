@@ -101,7 +101,11 @@ class LostFoundViewModel(
         }
     }
 
-    fun deletePost(profile: UserProfile, item: LostFoundItem) {
+    fun deletePost(
+        profile: UserProfile,
+        item: LostFoundItem,
+        onDeleted: () -> Unit = {}
+    ) {
         if (!item.canDelete(profile)) {
             _state.update { it.copy(error = "You can only delete your own post.") }
             return
@@ -114,6 +118,7 @@ class LostFoundViewModel(
             }
                 .onSuccess { items ->
                     _state.update { it.copy(items = items, message = "Post deleted.") }
+                    onDeleted()
                 }
                 .onFailure { error ->
                     _state.update { it.copy(error = error.userMessage("Unable to delete the post.")) }

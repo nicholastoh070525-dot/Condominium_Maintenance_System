@@ -71,6 +71,7 @@ import com.example.condominium_maintenance_system.ui.billing.order.PaymentReview
 import com.example.condominium_maintenance_system.ui.billing.order.PaymentReceiptScreen
 import com.example.condominium_maintenance_system.ui.booking.home.BookingScreen
 import com.example.condominium_maintenance_system.ui.lostfound.home.CommunityScreen
+import com.example.condominium_maintenance_system.ui.lostfound.detail.LostFoundDetailScreen
 import com.example.condominium_maintenance_system.ui.home.HomeScreen
 import com.example.condominium_maintenance_system.ui.announcements.notification.NotificationHistoryScreen
 import com.example.condominium_maintenance_system.ui.maintenance.order.NewRequestScreen
@@ -233,6 +234,9 @@ private fun AuthenticatedCondoTrack(
         mutableStateOf<String?>(null)
     }
     var focusedVisitorId by rememberSaveable(signedInProfile.id) {
+        mutableStateOf<String?>(null)
+    }
+    var selectedLostFoundPostId by rememberSaveable(signedInProfile.id) {
         mutableStateOf<String?>(null)
     }
     var selectedBillId by rememberSaveable(signedInProfile.id) {
@@ -486,6 +490,7 @@ private fun AuthenticatedCondoTrack(
                     AppDestination.NEW_REQUEST,
                     AppDestination.VISITOR_PARKING,
                     AppDestination.ADD_VISITOR,
+                    AppDestination.LOST_FOUND_DETAIL,
                     AppDestination.SETTINGS,
                     AppDestination.EDIT_PROFILE,
                     AppDestination.USER_DIRECTORY,
@@ -824,29 +829,53 @@ private fun AuthenticatedCondoTrack(
                             onPosted()
                         }
                     },
-                    onMarkResolved = { item ->
-                        val status = item.resolvedStatus()
-                        lostFoundViewModel.markResolved(currentProfile, item) {
-                            emitNotification(
-                                "LOST_FOUND_STATUS",
-                                NotificationCategory.LOST_FOUND,
-                                "Lost & found updated",
-                                "${item.title} is now $status.",
-                                AppDestination.LOST_FOUND,
-                                null,
-                                null,
-                                "ALL"
-                            )
-                        }
-                    },
-                    onDeletePost = { lostFoundViewModel.deletePost(currentProfile, it) },
-                    onAddComment = { item, body ->
-                        lostFoundViewModel.addComment(currentProfile, item, body)
-                    },
-                    onDeleteComment = {
-                        lostFoundViewModel.deleteComment(currentProfile, it)
+                    onOpenPost = { item ->
+                        selectedLostFoundPostId = item.id
+                        navigate(AppDestination.LOST_FOUND_DETAIL)
                     }
                 )
+
+                AppDestination.LOST_FOUND_DETAIL -> {
+                    val selectedItem = lostFoundState.items.firstOrNull {
+                        it.id == selectedLostFoundPostId
+                    }
+                    LostFoundDetailScreen(
+                        item = selectedItem,
+                        profile = currentProfile,
+                        loading = lostFoundState.loading,
+                        onBack = {
+                            selectedLostFoundPostId = null
+                            goBack()
+                        },
+                        onMarkResolved = { item ->
+                            val status = item.resolvedStatus()
+                            lostFoundViewModel.markResolved(currentProfile, item) {
+                                emitNotification(
+                                    "LOST_FOUND_STATUS",
+                                    NotificationCategory.LOST_FOUND,
+                                    "Lost & found updated",
+                                    "${item.title} is now $status.",
+                                    AppDestination.LOST_FOUND,
+                                    null,
+                                    null,
+                                    "ALL"
+                                )
+                            }
+                        },
+                        onDeletePost = { item ->
+                            lostFoundViewModel.deletePost(currentProfile, item) {
+                                selectedLostFoundPostId = null
+                                goBack()
+                            }
+                        },
+                        onAddComment = { item, body ->
+                            lostFoundViewModel.addComment(currentProfile, item, body)
+                        },
+                        onDeleteComment = {
+                            lostFoundViewModel.deleteComment(currentProfile, it)
+                        }
+                    )
+                }
 
                 AppDestination.ANNOUNCEMENTS -> AnnouncementsScreen(
                     role = role,
