@@ -33,7 +33,6 @@ import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
-import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.useraccess.home.displayVisitTime
 
 @Composable
@@ -69,12 +68,12 @@ fun VisitorDetailScreen(
                         Box(
                             modifier = Modifier
                                 .size(58.dp)
-                                .background(BluePale, RoundedCornerShape(18.dp)),
+                                .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Glyph(
                                 GlyphType.CARD,
-                                MaterialTheme.colorScheme.primary,
+                                Color.White,
                                 modifier = Modifier.size(26.dp)
                             )
                         }

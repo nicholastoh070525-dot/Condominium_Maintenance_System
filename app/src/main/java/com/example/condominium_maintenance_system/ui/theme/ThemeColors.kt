@@ -13,15 +13,23 @@ fun isDarkColorScheme(): Boolean =
 @Composable
 fun accentContainer(accent: Color): Color =
     if (isDarkColorScheme()) {
-        accent.copy(alpha = 0.22f)
+        lerp(accent, MaterialTheme.colorScheme.surface, 0.80f)
     } else {
-        accent.copy(alpha = 0.13f)
+        lerp(accent, MaterialTheme.colorScheme.surface, 0.88f)
     }
 
 @Composable
 fun accentContent(accent: Color): Color =
     if (isDarkColorScheme()) {
-        lerp(accent, Color.White, 0.32f)
+        lerp(accent, MaterialTheme.colorScheme.onSurface, 0.58f)
     } else {
-        lerp(accent, Color.Black, 0.14f)
+        lerp(accent, MaterialTheme.colorScheme.onSurface, 0.42f)
+    }
+
+@Composable
+fun accentBorder(accent: Color): Color =
+    if (isDarkColorScheme()) {
+        lerp(accent, MaterialTheme.colorScheme.surface, 0.42f)
+    } else {
+        lerp(accent, MaterialTheme.colorScheme.surface, 0.58f)
     }

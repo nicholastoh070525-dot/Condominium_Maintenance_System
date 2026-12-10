@@ -64,20 +64,20 @@ private val ROW_HEIGHT = 48.dp
 private val HEADER_HEIGHT = 36.dp
 private val NAME_COLUMN_WIDTH = 108.dp
 
-private val facilityPalettes = listOf(
-    BluePale to BluePrimary,
-    PurplePale to Purple,
-    GoldPale to Gold,
-    Color(0xFFE8EDFF) to Color(0xFF3E5FBF),
-    SuccessPale to Success,
-    CoralPale to Coral
+private val facilityAccents = listOf(
+    BluePrimary,
+    Purple,
+    Gold,
+    Color(0xFF3E5FBF),
+    Success,
+    Coral
 )
 
 private val symbolOptions = listOf("≈", "✧", "♨", "⚑", "✦", "★")
 
-// The same facility name always gets the same colours
-private fun paletteFor(name: String): Pair<Color, Color> =
-    facilityPalettes[(name.hashCode() and Int.MAX_VALUE) % facilityPalettes.size]
+// The same facility name always gets the same accent colour.
+private fun accentFor(name: String): Color =
+    facilityAccents[(name.hashCode() and Int.MAX_VALUE) % facilityAccents.size]
 
 private fun nowMinutes(): Int {
     val now = Calendar.getInstance()
@@ -965,7 +965,9 @@ private fun FacilityRow(
     onClick: () -> Unit
 ) {
     val total = CLOSE_MINUTE - OPEN_MINUTE
-    val (background, foreground) = paletteFor(info.name)
+    val accent = accentFor(info.name)
+    val background = accentContainer(accent)
+    val foreground = accentContent(accent)
     val (label, tone) = when {
         maintenanceReason != null -> "Maintenance" to PillTone.CORAL
         freeMinutes <= 0 -> "Full" to PillTone.CORAL
@@ -1007,7 +1009,9 @@ private fun FacilityRow(
 
 @Composable
 private fun ManageFacilityRow(facility: Facility, onDelete: () -> Unit) {
-    val (background, foreground) = paletteFor(facility.name)
+    val accent = accentFor(facility.name)
+    val background = accentContainer(accent)
+    val foreground = accentContent(accent)
     CondoCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -1345,7 +1349,7 @@ private fun TimetableDialog(
                         ) {
                             Column(modifier = Modifier.width(NAME_COLUMN_WIDTH)) {
                                 facilities.forEach { facility ->
-                                    val symbolColor = paletteFor(facility.name).second
+                                    val symbolColor = accentContent(accentFor(facility.name))
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1608,14 +1612,14 @@ private fun TimetableRow(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CoralPale.copy(alpha = 0.62f))
+                    .background(accentContainer(Coral))
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     "Maintenance · ${block.title}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Coral,
+                    color = accentContent(Coral),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -62,7 +62,8 @@ import com.example.condominium_maintenance_system.ui.components.CondoTextField
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import java.io.File
 
 private const val MAX_PHOTOS = 4
@@ -439,12 +440,12 @@ fun RequestSubmittedDialog(onDismiss: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(62.dp)
-                    .background(SuccessPale, CircleShape),
+                    .background(accentContainer(Success), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Glyph(
                     GlyphType.CHECK,
-                    Success,
+                    accentContent(Success),
                     modifier = Modifier.size(28.dp),
                     strokeWidth = 2.8.dp
                 )

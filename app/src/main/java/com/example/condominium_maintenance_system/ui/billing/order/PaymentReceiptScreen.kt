@@ -37,7 +37,8 @@ import com.example.condominium_maintenance_system.data.model.PaymentRecord
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.PrimaryActionButton
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 
 @Composable
 fun PaymentReceiptScreen(
@@ -128,6 +129,7 @@ fun PaymentReceiptScreen(
 private fun AnimatedSuccessBadge() {
     val progress = remember { Animatable(0f) }
     val scale = remember { Animatable(0.72f) }
+    val successColor = accentContent(Success)
 
     LaunchedEffect(Unit) {
         scale.animateTo(
@@ -143,7 +145,7 @@ private fun AnimatedSuccessBadge() {
     Box(
         modifier = Modifier
             .size(88.dp * scale.value)
-            .background(SuccessPale, CircleShape),
+            .background(accentContainer(Success), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.size(42.dp)) {
@@ -155,7 +157,7 @@ private fun AnimatedSuccessBadge() {
 
             if (firstProgress > 0f) {
                 drawLine(
-                    color = Success,
+                    color = successColor,
                     start = firstStart,
                     end = Offset(
                         x = firstStart.x + (middle.x - firstStart.x) * firstProgress,
@@ -167,7 +169,7 @@ private fun AnimatedSuccessBadge() {
             }
             if (secondProgress > 0f) {
                 drawLine(
-                    color = Success,
+                    color = successColor,
                     start = middle,
                     end = Offset(
                         x = middle.x + (end.x - middle.x) * secondProgress,

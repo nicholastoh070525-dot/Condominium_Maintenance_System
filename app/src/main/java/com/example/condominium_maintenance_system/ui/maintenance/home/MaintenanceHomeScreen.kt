@@ -103,15 +103,13 @@ import com.example.condominium_maintenance_system.ui.components.PullRefreshConta
 import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
-import com.example.condominium_maintenance_system.ui.theme.BluePale
 import com.example.condominium_maintenance_system.ui.theme.Coral
-import com.example.condominium_maintenance_system.ui.theme.CoralPale
 import com.example.condominium_maintenance_system.ui.theme.Gold
-import com.example.condominium_maintenance_system.ui.theme.GoldPale
 import com.example.condominium_maintenance_system.ui.theme.Purple
-import com.example.condominium_maintenance_system.ui.theme.PurplePale
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentBorder
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import java.text.SimpleDateFormat
 import java.io.File
 import java.util.Calendar
@@ -721,8 +719,8 @@ private fun ManagementComplaintSummary(
         SummaryCountCard(
             label = "URGENT",
             value = urgent,
-            background = GoldPale,
-            foreground = Color(0xFF80561F),
+            background = accentContainer(Gold),
+            foreground = accentContent(Gold),
             modifier = Modifier.weight(1f)
         )
         SummaryCountCard(
@@ -800,15 +798,15 @@ private fun ResidentComplaintSummary(
             SummaryCountCard(
                 label = "PENDING",
                 value = pending,
-                background = GoldPale,
-                foreground = Color(0xFF80561F),
+                background = accentContainer(Gold),
+                foreground = accentContent(Gold),
                 modifier = Modifier.weight(1f)
             )
             SummaryCountCard(
                 label = "IN PROGRESS",
                 value = inProgress,
-                background = BluePale,
-                foreground = MaterialTheme.colorScheme.primary,
+                background = accentContainer(MaterialTheme.colorScheme.primary),
+                foreground = accentContent(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.weight(1f)
             )
             SummaryCountCard(
@@ -882,10 +880,14 @@ private fun ActiveMaintenanceCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(CoralPale, RoundedCornerShape(14.dp)),
+                    .background(accentContainer(Coral), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Glyph(GlyphType.WARNING, Coral, modifier = Modifier.size(20.dp))
+                Glyph(
+                    GlyphType.WARNING,
+                    accentContent(Coral),
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
@@ -1030,14 +1032,22 @@ private fun ManagementRequestCard(
                 modifier = Modifier
                     .size(40.dp)
                     .background(
-                        if (request.urgency == "Urgent") CoralPale else BluePale,
+                        if (request.urgency == "Urgent") {
+                            accentContainer(Coral)
+                        } else {
+                            accentContainer(MaterialTheme.colorScheme.primary)
+                        },
                         RoundedCornerShape(13.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Glyph(
                     GlyphType.WORK,
-                    if (request.urgency == "Urgent") Coral else MaterialTheme.colorScheme.primary,
+                    if (request.urgency == "Urgent") {
+                        accentContent(Coral)
+                    } else {
+                        accentContent(MaterialTheme.colorScheme.primary)
+                    },
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -2057,14 +2067,16 @@ private fun ManagementTaskCard(
                 modifier = Modifier
                     .size(41.dp)
                     .background(
-                        if (task.priority == "Urgent") CoralPale else PurplePale,
+                        if (task.priority == "Urgent") accentContainer(Coral)
+                        else accentContainer(Purple),
                         RoundedCornerShape(13.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Glyph(
                     GlyphType.WORK,
-                    if (task.priority == "Urgent") Coral else Purple,
+                    if (task.priority == "Urgent") accentContent(Coral)
+                    else accentContent(Purple),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -2114,8 +2126,9 @@ private fun ManagementTaskCard(
             Spacer(Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(50),
-                color = CoralPale.copy(alpha = 0.72f),
-                contentColor = Coral
+                color = accentContainer(Coral),
+                contentColor = accentContent(Coral),
+                border = BorderStroke(1.dp, accentBorder(Coral))
             ) {
                 Text(
                     if (task.bookingBlockScope == BookingBlockScope.ALL_FACILITIES) {
@@ -2131,8 +2144,15 @@ private fun ManagementTaskCard(
         }
         if (!task.report.isNullOrBlank()) {
             Spacer(Modifier.height(10.dp))
-            CondoCard(color = SuccessPale.copy(alpha = 0.62f)) {
-                Text("Completion report", style = MaterialTheme.typography.labelSmall, color = Success)
+            CondoCard(
+                color = accentContainer(Success),
+                contentColor = accentContent(Success)
+            ) {
+                Text(
+                    "Completion report",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = accentContent(Success)
+                )
                 Spacer(Modifier.height(3.dp))
                 Text(task.report, style = MaterialTheme.typography.bodyMedium)
             }

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
 @Composable
 internal fun CondoBottomBar(
     role: UserRole,
@@ -68,7 +69,7 @@ internal fun CondoBottomBar(
                         .clip(RoundedCornerShape(15.dp))
                         .clickable { onNavigate(item.destination) }
                         .background(
-                            if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+                            if (selected) accentContainer(MaterialTheme.colorScheme.primary)
                             else Color.Transparent
                         )
                         .padding(vertical = 8.dp),

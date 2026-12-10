@@ -184,7 +184,7 @@ fun SlidingSegmentedControl(
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) BlueDeep
+                            color = if (selected) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
@@ -519,15 +519,20 @@ fun Glyph(
 fun CondoCard(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = color,
+        contentColor = contentColor,
         tonalElevation = 0.dp,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+        )
     ) {
         Column(modifier = Modifier.padding(16.dp), content = content)
     }
@@ -613,16 +618,12 @@ fun CondoTextField(
         targetValue = when {
             isError -> MaterialTheme.colorScheme.error
             focused -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+            else -> MaterialTheme.colorScheme.outline
         },
         label = "CondoTextFieldBorder"
     )
     val containerColor by animateColorAsState(
-        targetValue = if (focused) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-        },
+        targetValue = MaterialTheme.colorScheme.surface,
         label = "CondoTextFieldBackground"
     )
     val effectiveTextAlign = if (value.isEmpty()) {
@@ -795,8 +796,11 @@ fun ModuleCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.68f)
+        )
     ) {
         Column(modifier = Modifier.padding(15.dp)) {
             Row(verticalAlignment = Alignment.Top) {
@@ -894,7 +898,7 @@ fun MetricCard(
         color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         border = if (highlighted) null else androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
         )
     ) {
         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)) {
@@ -926,7 +930,8 @@ fun InfoBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Row(
             modifier = Modifier.padding(13.dp),

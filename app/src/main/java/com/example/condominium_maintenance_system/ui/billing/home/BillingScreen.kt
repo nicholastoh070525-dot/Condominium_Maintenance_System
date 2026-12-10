@@ -51,7 +51,8 @@ import com.example.condominium_maintenance_system.ui.components.StatusPill
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Success
-import com.example.condominium_maintenance_system.ui.theme.SuccessPale
+import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.accentContent
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -278,10 +279,15 @@ private fun PaidBillRow(bill: MaintenanceFee) {
             Box(
                 modifier = Modifier
                     .size(22.dp)
-                    .background(SuccessPale, CircleShape),
+                    .background(accentContainer(Success), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Glyph(GlyphType.CHECK, Success, modifier = Modifier.size(13.dp), strokeWidth = 2.4.dp)
+                Glyph(
+                    GlyphType.CHECK,
+                    accentContent(Success),
+                    modifier = Modifier.size(13.dp),
+                    strokeWidth = 2.4.dp
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

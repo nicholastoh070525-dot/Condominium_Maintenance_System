@@ -40,7 +40,10 @@ fun ScreenHeader(
                 .clickable(onClick = onBack),
             shape = RoundedCornerShape(15.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+            )
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Glyph(GlyphType.BACK, MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
@@ -56,7 +59,10 @@ fun ScreenHeader(
                     .clickable(onClick = onTrailing),
                 shape = RoundedCornerShape(15.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+                )
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Glyph(trailing, MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
@@ -84,7 +90,7 @@ internal fun WeekStrip() {
                 color = if (index == 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 border = if (index == 3) null else androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
                 )
             ) {
                 Column(
