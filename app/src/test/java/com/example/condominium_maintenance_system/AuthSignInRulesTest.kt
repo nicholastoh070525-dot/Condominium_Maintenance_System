@@ -28,4 +28,38 @@ class AuthSignInRulesTest {
             AuthSignInRules.validationMessage("resident@example.com", "Condo1234")
         )
     }
+
+    @Test
+    fun invalidCredentialsForUnregisteredEmailShowsNotRegisteredMessage() {
+        assertEquals(
+            "This email is not yet registered. Please create an account first.",
+            AuthSignInRules.signInFailureMessage(
+                error = "invalid_credentials",
+                description = "Invalid login credentials",
+                emailRegistered = false
+            )
+        )
+    }
+
+    @Test
+    fun invalidPasswordForRegisteredEmailKeepsGenericCredentialsMessage() {
+        assertNull(
+            AuthSignInRules.signInFailureMessage(
+                error = "invalid_credentials",
+                description = "Invalid login credentials",
+                emailRegistered = true
+            )
+        )
+    }
+
+    @Test
+    fun lookupFailureDoesNotIncorrectlyReportUnregisteredEmail() {
+        assertNull(
+            AuthSignInRules.signInFailureMessage(
+                error = "invalid_credentials",
+                description = "Invalid login credentials",
+                emailRegistered = null
+            )
+        )
+    }
 }

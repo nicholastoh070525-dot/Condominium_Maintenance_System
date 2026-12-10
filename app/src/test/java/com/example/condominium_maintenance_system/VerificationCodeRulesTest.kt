@@ -28,4 +28,33 @@ class VerificationCodeRulesTest {
         assertFalse(VerificationCodeRules.isComplete("12345"))
         assertFalse(VerificationCodeRules.isComplete("12345a"))
     }
+
+    @Test
+    fun submittingBlankCodeShowsRequiredError() {
+        assertEquals(
+            "Verification code cannot be empty.",
+            VerificationCodeRules.submissionValidationMessage("")
+        )
+    }
+
+    @Test
+    fun submittingShortCodeShowsCompletionError() {
+        assertEquals(
+            "Enter the complete 6-digit verification code.",
+            VerificationCodeRules.submissionValidationMessage("12345")
+        )
+    }
+
+    @Test
+    fun submittingCodeWithCharactersShowsDigitError() {
+        assertEquals(
+            "Verification code must contain only digits.",
+            VerificationCodeRules.submissionValidationMessage("12a!45")
+        )
+    }
+
+    @Test
+    fun completeNumericCodePassesSubmissionValidation() {
+        assertNull(VerificationCodeRules.submissionValidationMessage("123456"))
+    }
 }

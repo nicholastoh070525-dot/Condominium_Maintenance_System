@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.example.condominium_maintenance_system.data.model.AvatarPresetRules
+import com.example.condominium_maintenance_system.data.model.FullNameRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.UnitRules
 import com.example.condominium_maintenance_system.data.model.UnitSelection
@@ -829,11 +831,15 @@ fun EditProfileScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
-                        name = it
+                        name = FullNameRules.updateTypedInput(name, it)
                         formError = null
                     },
                     label = { Text("Full name") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = false
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )

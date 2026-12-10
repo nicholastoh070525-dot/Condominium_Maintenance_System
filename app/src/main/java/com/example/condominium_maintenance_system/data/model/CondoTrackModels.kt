@@ -335,7 +335,8 @@ data class BillableUnit(
     val floor: Int,
     val room: Int,
     val unitCode: String,
-    val residentName: String = ""
+    val residentName: String = "",
+    val residentId: String = id
 )
 
 data class ManagementBill(
@@ -347,7 +348,8 @@ data class ManagementBill(
     val amount: Double,
     val dueDate: String,
     val status: String,
-    val paidAt: String? = null
+    val paidAt: String? = null,
+    val residentId: String = ""
 ) {
     val reference: String
         get() = "BILL-${id.take(8).uppercase()}"

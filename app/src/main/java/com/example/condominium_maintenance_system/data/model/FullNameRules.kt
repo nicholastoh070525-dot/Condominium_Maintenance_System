@@ -3,6 +3,13 @@ package com.example.condominium_maintenance_system.data.model
 object FullNameRules {
     private val repeatedWhitespace = Regex("\\s{2,}")
 
+    fun updateTypedInput(previous: String, proposed: String): String =
+        if (previous.endsWith(" ") && proposed == "${previous.trimEnd()}. ") {
+            previous + " "
+        } else {
+            proposed
+        }
+
     fun validationMessage(value: String): String? {
         val trimmed = value.trim()
         return when {

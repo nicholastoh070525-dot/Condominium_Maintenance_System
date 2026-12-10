@@ -55,6 +55,7 @@ import com.example.condominium_maintenance_system.data.model.PasswordRules
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.VerificationCodeRules
 import com.example.condominium_maintenance_system.data.model.RegistrationDraft
+import com.example.condominium_maintenance_system.data.model.RecoveryRules
 import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.ui.components.CondoCard
 import com.example.condominium_maintenance_system.ui.components.Glyph
@@ -165,6 +166,7 @@ fun AuthScreen(
                     AuthPage.LOGIN -> LoginPage(
                         busy = state.busy,
                         onSignIn = onSignIn,
+                        onClearFeedback = onClearFeedback,
                         onRegister = {
                             onCancelFlow()
                             page = AuthPage.REGISTER
@@ -182,6 +184,7 @@ fun AuthScreen(
                             onCancelFlow()
                             page = AuthPage.LOGIN
                         },
+                        onClearFeedback = onClearFeedback,
                         onRegister = onRegister
                     )
 
@@ -191,6 +194,7 @@ fun AuthScreen(
                         resendVersion = state.registrationResendVersion,
                         onVerify = onVerifyRegistration,
                         onResend = onResendRegistration,
+                        onClearFeedback = onClearFeedback,
                         onBack = {
                             onReturnToRegistration()
                             page = AuthPage.REGISTER
@@ -203,14 +207,17 @@ fun AuthScreen(
                             onCancelFlow()
                             page = AuthPage.LOGIN
                         },
+                        onClearFeedback = onClearFeedback,
                         onSubmit = onRequestPasswordReset
                     )
 
                     AuthPage.RECOVERY_OTP -> OtpPage(
                         email = state.recoveryEmail.orEmpty(),
                         busy = state.busy,
+                        resendVersion = state.recoveryResendVersion,
                         onVerify = onVerifyRecovery,
                         onResend = onResendRecovery,
+                        onClearFeedback = onClearFeedback,
                         onBack = {
                             onCancelFlow()
                             page = AuthPage.FORGOT_EMAIL
@@ -222,6 +229,7 @@ fun AuthScreen(
                         passwordUpdated = state.passwordUpdated,
                         onSubmit = onResetPassword,
                         onLogin = onLogin,
+                        onClearFeedback = onClearFeedback,
                         onBack = {
                             onCancelFlow()
                             page = AuthPage.LOGIN
@@ -237,6 +245,7 @@ fun AuthScreen(
 private fun LoginPage(
     busy: Boolean,
     onSignIn: (String, String) -> Unit,
+    onClearFeedback: () -> Unit,
     onRegister: () -> Unit,
     onForgot: () -> Unit
 ) {
@@ -252,9 +261,25 @@ private fun LoginPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(18.dp))
-        AuthField("Email", email, { email = it }, KeyboardType.Email)
+        AuthField(
+            "Email",
+            email,
+            {
+                email = it
+                onClearFeedback()
+            },
+            KeyboardType.Email
+        )
         Spacer(Modifier.height(10.dp))
-        AuthField("Password", password, { password = it }, isPassword = true)
+        AuthField(
+            "Password",
+            password,
+            {
+                password = it
+                onClearFeedback()
+            },
+            isPassword = true
+        )
         Spacer(Modifier.height(16.dp))
         AuthPrimaryButton("Sign in", busy) {
             onSignIn(email, password)
@@ -275,6 +300,7 @@ private fun RegistrationPage(
     busy: Boolean,
     initialDraft: RegistrationDraft?,
     onBack: () -> Unit,
+    onClearFeedback: () -> Unit,
     onRegister: (RegistrationDraft) -> Unit
 ) {
     val restoredPhone = PhoneRules.inputDigits(initialDraft?.phone.orEmpty()).removePrefix("60")
@@ -288,8 +314,8 @@ private fun RegistrationPage(
     var floor by remember(initialDraft) { mutableIntStateOf(initialDraft?.floor ?: 11) }
     var room by remember(initialDraft) { mutableIntStateOf(initialDraft?.room ?: 1) }
     var validation by remember { mutableStateOf<String?>(null) }
-    var phoneBlurred by remember { mutableStateOf(false) }
-    val nameError = name
+    var showValidation by remember { mutableStateOf(false) }
+    val nameValidationError = name
         .takeIf { it.isNotBlank() }
         ?.let(FullNameRules::validationMessage)
     val phoneTypingError = phone
@@ -297,7 +323,16 @@ private fun RegistrationPage(
     val phoneValidationError = phone
         .takeIf { it.isNotBlank() }
         ?.let(PhoneRules::validationMessage)
-    val phoneError = phoneTypingError ?: phoneValidationError.takeIf { phoneBlurred }
+    val nameError = when {
+        !showValidation -> null
+        name.isBlank() -> "Enter your full name."
+        else -> nameValidationError
+    }
+    val phoneError = when {
+        !showValidation -> null
+        phone.isBlank() -> "Enter your phone number."
+        else -> phoneTypingError ?: phoneValidationError
+    }
 
     CondoCard {
         Text("Register", style = MaterialTheme.typography.headlineMedium)
@@ -311,29 +346,40 @@ private fun RegistrationPage(
             label = "Full name",
             value = name,
             onValueChange = {
-                name = it
+                name = FullNameRules.updateTypedInput(name, it)
+                showValidation = false
                 validation = null
+                onClearFeedback()
             },
             isError = nameError != null,
             supportingText = nameError,
             autoCorrectEnabled = false
         )
         Spacer(Modifier.height(9.dp))
-        AuthField("Email", email, { email = it }, KeyboardType.Email)
+        AuthField(
+            "Email",
+            email,
+            {
+                email = it
+                showValidation = false
+                validation = null
+                onClearFeedback()
+            },
+            KeyboardType.Email
+        )
         Spacer(Modifier.height(9.dp))
         AuthField(
             label = "Phone number",
             value = phone,
             onValueChange = {
                 phone = PhoneRules.limitInput(it)
+                showValidation = false
                 validation = null
+                onClearFeedback()
             },
             prefix = "+60 ",
             isError = phoneError != null,
-            supportingText = phoneError,
-            onFocusChanged = { focused ->
-                phoneBlurred = !focused && phone.isNotBlank()
-            }
+            supportingText = phoneError
         )
         if (role == UserRole.RESIDENT) {
             Spacer(Modifier.height(14.dp))
@@ -359,24 +405,45 @@ private fun RegistrationPage(
             )
         }
         Spacer(Modifier.height(12.dp))
-        AuthField("Password", password, { password = it }, isPassword = true)
+        AuthField(
+            "Password",
+            password,
+            {
+                password = it
+                showValidation = false
+                validation = null
+                onClearFeedback()
+            },
+            isPassword = true
+        )
         Spacer(Modifier.height(9.dp))
-        AuthField("Confirm password", confirmPassword, { confirmPassword = it }, isPassword = true)
+        AuthField(
+            "Confirm password",
+            confirmPassword,
+            {
+                confirmPassword = it
+                showValidation = false
+                validation = null
+                onClearFeedback()
+            },
+            isPassword = true
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             "Use 8–16 characters with at least one letter and one number.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        validation?.takeIf { it != phoneError }?.let {
+        validation?.takeIf { it != nameError && it != phoneError }?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(16.dp))
         AuthPrimaryButton("Create account", busy) {
+            showValidation = true
             validation = when {
                 name.isBlank() -> "Enter your full name."
-                nameError != null -> nameError
+                nameValidationError != null -> nameValidationError
                 EmailRules.validationMessage(email) != null -> EmailRules.validationMessage(email)
                 phone.isBlank() -> "Enter your phone number."
                 phoneValidationError != null -> phoneTypingError ?: phoneValidationError
@@ -413,13 +480,18 @@ private fun OtpPage(
     resendVersion: Int = 0,
     onVerify: (String) -> Unit,
     onResend: () -> Unit,
+    onClearFeedback: () -> Unit,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
+    var verifyError by remember { mutableStateOf<String?>(null) }
     var seconds by remember { mutableIntStateOf(OTP_RESEND_COOLDOWN_SECONDS) }
 
     LaunchedEffect(resendVersion) {
-        if (resendVersion > 0) code = ""
+        if (resendVersion > 0) {
+            code = ""
+            verifyError = null
+        }
     }
 
     LaunchedEffect(email, seconds) {
@@ -444,10 +516,14 @@ private fun OtpPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(18.dp))
-        val codeError = VerificationCodeRules.validationMessage(code)
+        val codeError = verifyError
         OutlinedTextField(
             value = code,
-            onValueChange = { code = VerificationCodeRules.limitInput(it) },
+            onValueChange = {
+                code = VerificationCodeRules.limitInput(it)
+                verifyError = null
+                onClearFeedback()
+            },
             label = { Text("Verification code") },
             singleLine = true,
             isError = codeError != null,
@@ -460,11 +536,11 @@ private fun OtpPage(
             shape = RoundedCornerShape(15.dp)
         )
         Spacer(Modifier.height(16.dp))
-        AuthPrimaryButton(
-            "Verify code",
-            busy,
-            VerificationCodeRules.isComplete(code)
-        ) { onVerify(code) }
+        AuthPrimaryButton("Verify code", busy) {
+            val validationMessage = VerificationCodeRules.submissionValidationMessage(code)
+            verifyError = validationMessage
+            if (validationMessage == null) onVerify(code)
+        }
         TextButton(
             onClick = {
                 if (seconds == 0) {
@@ -498,9 +574,11 @@ private fun OtpPage(
 private fun ForgotEmailPage(
     busy: Boolean,
     onBack: () -> Unit,
+    onClearFeedback: () -> Unit,
     onSubmit: (String) -> Unit
 ) {
     var email by remember { mutableStateOf("") }
+    var emailError by remember { mutableStateOf<String?>(null) }
     CondoCard {
         Text("Forgot password", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(5.dp))
@@ -510,10 +588,28 @@ private fun ForgotEmailPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(18.dp))
-        AuthField("Email", email, { email = it }, KeyboardType.Email)
+        AuthField(
+            label = "Email",
+            value = email,
+            onValueChange = {
+                email = it
+                emailError = null
+                onClearFeedback()
+            },
+            keyboardType = KeyboardType.Email,
+            isError = emailError != null,
+            supportingText = emailError
+        )
         Spacer(Modifier.height(16.dp))
-        AuthPrimaryButton("Send recovery code", busy, email.isNotBlank()) {
-            onSubmit(email)
+        AuthPrimaryButton("Send recovery code", busy) {
+            onClearFeedback()
+            val validationMessage = RecoveryRules.emailValidationMessage(email)
+            if (validationMessage != null) {
+                emailError = validationMessage
+            } else {
+                emailError = null
+                onSubmit(email)
+            }
         }
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("Back to sign in")
@@ -527,6 +623,7 @@ private fun NewPasswordPage(
     passwordUpdated: Boolean,
     onSubmit: (String) -> Unit,
     onLogin: () -> Unit,
+    onClearFeedback: () -> Unit,
     onBack: () -> Unit
 ) {
     var password by remember { mutableStateOf("") }
@@ -553,9 +650,27 @@ private fun NewPasswordPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-            AuthField("New password", password, { password = it }, isPassword = true)
+            AuthField(
+                "New password",
+                password,
+                {
+                    password = it
+                    error = null
+                    onClearFeedback()
+                },
+                isPassword = true
+            )
             Spacer(Modifier.height(9.dp))
-            AuthField("Confirm new password", confirmation, { confirmation = it }, isPassword = true)
+            AuthField(
+                "Confirm new password",
+                confirmation,
+                {
+                    confirmation = it
+                    error = null
+                    onClearFeedback()
+                },
+                isPassword = true
+            )
             error?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)

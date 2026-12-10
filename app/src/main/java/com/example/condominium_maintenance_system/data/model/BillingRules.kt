@@ -85,6 +85,13 @@ object BillingRules {
             }
         }
 
+    fun missingBillRecipients(
+        eligibleResidents: List<BillableUnit>,
+        existingResidentIds: Set<String>
+    ): List<BillableUnit> = eligibleResidents.filterNot {
+        it.residentId in existingResidentIds
+    }
+
     fun registeredUnits(
         units: List<BillableUnit>,
         registeredUnitIds: Set<String>

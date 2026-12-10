@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.local.AuthSessionStore
 import com.example.condominium_maintenance_system.data.model.RegistrationRules
 import com.example.condominium_maintenance_system.data.model.AuthSignInRules
+import com.example.condominium_maintenance_system.data.model.RecoveryRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.repository.AuthRepository
 import com.example.condominium_maintenance_system.data.repository.ProfileRepository
@@ -30,6 +31,7 @@ data class AuthUiState(
     val registrationDraft: RegistrationDraft? = null,
     val registrationResendVersion: Int = 0,
     val recoveryEmail: String? = null,
+    val recoveryResendVersion: Int = 0,
     val recoveryVerified: Boolean = false,
     val passwordUpdated: Boolean = false,
     val error: String? = null,
@@ -76,7 +78,27 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         execute("Signing in…") {
-            authRepository.signIn(email, password).getOrThrow()
+            val normalizedEmail = email.trim().lowercase()
+            val profileLookup = runCatching {
+                profileRepository.getProfileByEmail(normalizedEmail)
+            }
+            val signIn = authRepository.signIn(normalizedEmail, password)
+            if (signIn.isFailure) {
+                val cause = signIn.exceptionOrNull()
+                    ?: error("Sign in failed.")
+                val rest = cause as? RestException
+                val emailRegistered = if (profileLookup.isSuccess) {
+                    profileLookup.getOrNull() != null
+                } else {
+                    null
+                }
+                val mapped = AuthSignInRules.signInFailureMessage(
+                    error = rest?.error ?: cause.message,
+                    description = rest?.description ?: cause.cause?.message,
+                    emailRegistered = emailRegistered
+                )
+                error(mapped ?: cause.message ?: "Sign in failed.")
+            }
             val userId = authRepository.currentUserId() ?: error("Account could not be loaded.")
             val profile = profileRepository.getProfile(userId)
                 ?: error("Your CondoTrack profile is missing.")
@@ -95,11 +117,25 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         "Sign in or use Forgot Password instead."
                 )
             }
-            val registration = authRepository
+            var registration = authRepository
                 .startRegistration(draft.email, draft.password)
                 .getOrThrow()
+            var repairedIncompleteRegistration = false
             if (registration == RegistrationStartResult.ALREADY_PENDING) {
-                authRepository.resendRegistrationOtp(draft.email).getOrThrow()
+                val incompleteAccountSignIn = authRepository.signIn(draft.email, draft.password)
+                if (incompleteAccountSignIn.isSuccess) {
+                    authRepository.deleteOwnAccount().getOrThrow()
+                    runCatching { authRepository.signOut() }
+                    registration = authRepository
+                        .startRegistration(draft.email, draft.password)
+                        .getOrThrow()
+                    if (registration == RegistrationStartResult.ALREADY_PENDING) {
+                        error("The previous incomplete registration could not be reset.")
+                    }
+                    repairedIncompleteRegistration = true
+                } else {
+                    authRepository.resendRegistrationOtp(draft.email).getOrThrow()
+                }
             }
             _state.update {
                 it.copy(
@@ -109,7 +145,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     loading = false,
                     busy = false,
                     error = null,
-                    message = if (registration == RegistrationStartResult.ALREADY_PENDING) {
+                    message = if (repairedIncompleteRegistration) {
+                        "Previous incomplete registration was cleared. A new six-digit code was sent to " +
+                            "${draft.email}. Check Inbox and Spam."
+                    } else if (registration == RegistrationStartResult.ALREADY_PENDING) {
                         "This email is awaiting verification. A new six-digit code was sent to " +
                             "${draft.email}. Check Inbox and Spam."
                     } else {
@@ -171,11 +210,17 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requestPasswordReset(email: String) {
+        val validationMessage = RecoveryRules.emailValidationMessage(email)
+        if (validationMessage != null) {
+            _state.update { it.copy(error = validationMessage, busy = false) }
+            return
+        }
         execute("Sending recovery code…") {
             authRepository.requestPasswordReset(email).getOrThrow()
             _state.update {
                 it.copy(
                     recoveryEmail = email.trim().lowercase(),
+                    recoveryResendVersion = 0,
                     recoveryVerified = false,
                     busy = false,
                     message = "If the account exists, a recovery code was sent."
@@ -187,7 +232,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun verifyRecoveryCode(code: String) {
         val email = _state.value.recoveryEmail ?: return
         execute("Verifying recovery code…") {
-            authRepository.verifyRecoveryOtp(email, code).getOrThrow()
+            val verification = authRepository.verifyRecoveryOtp(email, code)
+            if (verification.isFailure) {
+                val cause = verification.exceptionOrNull()
+                    ?: error("Verification failed.")
+                val rest = cause as? RestException
+                val mapped = RecoveryRules.verificationErrorMessage(
+                    error = rest?.error ?: cause.message,
+                    description = rest?.description ?: cause.cause?.message,
+                    codeResent = _state.value.recoveryResendVersion > 0
+                )
+                error(mapped ?: cause.message ?: "Verification failed.")
+            }
             _state.update {
                 it.copy(
                     recoveryVerified = true,
@@ -205,6 +261,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _state.update {
                 it.copy(
                     busy = false,
+                    recoveryResendVersion = it.recoveryResendVersion + 1,
                     message = "A new recovery request was submitted. Check Inbox and Spam."
                 )
             }
@@ -236,6 +293,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     profile = profile,
                     recoveryEmail = null,
+                    recoveryResendVersion = 0,
                     recoveryVerified = false,
                     passwordUpdated = false,
                     loading = false,
@@ -251,6 +309,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.clearRegistrationFlow().copy(
                 recoveryEmail = null,
+                recoveryResendVersion = 0,
                 recoveryVerified = false,
                 passwordUpdated = false,
             )

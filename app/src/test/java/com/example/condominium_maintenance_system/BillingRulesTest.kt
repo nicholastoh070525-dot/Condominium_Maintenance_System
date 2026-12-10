@@ -145,6 +145,26 @@ class BillingRulesTest {
     }
 
     @Test
+    fun duplicateUnitResidentsEachRemainEligibleForTheirOwnBill() {
+        val residents = listOf(
+            BillableUnit("a11", "A", 11, 1, "A-11-01", "Bryan", "bryan-id"),
+            BillableUnit("a11", "A", 11, 1, "A-11-01", "A", "new-resident-id"),
+            BillableUnit("a20", "A", 20, 25, "A-20-25", "Brendan", "brendan-id")
+        )
+
+        val missing = BillingRules.missingBillRecipients(
+            eligibleResidents = residents,
+            existingResidentIds = setOf("bryan-id")
+        )
+
+        assertEquals(
+            listOf("new-resident-id", "brendan-id"),
+            missing.map { it.residentId }
+        )
+        assertEquals(listOf("A-11-01", "A-20-25"), missing.map { it.unitCode })
+    }
+
+    @Test
     fun unpaidPastDueBillIsOverdueWhilePaidBillStaysPaid() {
         val unpaid = ManagementBill(
             id = "1",

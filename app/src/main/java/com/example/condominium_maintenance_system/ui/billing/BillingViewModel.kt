@@ -34,11 +34,14 @@ class BillingViewModel(
     val state: StateFlow<BillingUiState> = _state.asStateFlow()
     private val paymentInFlight = AtomicBoolean(false)
 
-    fun load(unitId: String) {
+    fun load(residentId: String, unitId: String) {
         if (!SupabaseProvider.isConfigured) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching { repository.getBills(unitId) to repository.getPayments(unitId) }
+            runCatching {
+                repository.getBills(residentId, unitId) to
+                    repository.getPayments(residentId, unitId)
+            }
                 .onSuccess { (bills, payments) ->
                     _state.update { it.copy(bills = bills, payments = payments, loading = false) }
                 }
@@ -52,6 +55,7 @@ class BillingViewModel(
 
     fun pay(
         bill: MaintenanceFee,
+        residentId: String,
         unitId: String,
         method: String,
         onSuccess: (PaymentRecord) -> Unit = {}
@@ -71,7 +75,7 @@ class BillingViewModel(
                             )
                         }
                         onSuccess(payment)
-                        load(unitId)
+                        load(residentId, unitId)
                     }
                     .onFailure { error ->
                         _state.update {

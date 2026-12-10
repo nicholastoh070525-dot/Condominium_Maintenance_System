@@ -2,6 +2,7 @@ package com.example.condominium_maintenance_system.data.repository
 
 import com.example.condominium_maintenance_system.data.model.RegistrationRules
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
+import com.example.condominium_maintenance_system.data.model.AccountDeletionRules
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.OtpVerifyResult
@@ -100,7 +101,7 @@ class AuthRepository {
     suspend fun currentEmail(): String? = auth.currentUserOrNull()?.email
 
     suspend fun verifyCurrentAccountPassword(password: String): Result<Unit> = runCatching {
-        require(password.isNotBlank()) { "Enter your account password." }
+        AccountDeletionRules.passwordError(password)?.let(::error)
         val currentUser = auth.currentUserOrNull()
             ?: error("Your account session has expired. Sign in again.")
         val email = currentUser.email?.takeIf { it.isNotBlank() }

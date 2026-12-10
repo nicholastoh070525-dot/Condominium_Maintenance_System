@@ -28,21 +28,23 @@ class BillingRepository {
     private val client
         get() = SupabaseProvider.client
 
-    suspend fun getBills(unitId: String): List<MaintenanceFee> =
+    suspend fun getBills(residentId: String, unitId: String): List<MaintenanceFee> =
         client.from("condotrack_bills")
             .select {
                 filter { eq("unit_id", unitId) }
             }
             .decodeList<BillRow>()
+            .filter { it.residentId == null || it.residentId == residentId }
             .map { it.toDomain() }
             .sortedByDescending { it.month }
 
-    suspend fun getPayments(unitId: String): List<PaymentRecord> =
+    suspend fun getPayments(residentId: String, unitId: String): List<PaymentRecord> =
         client.from("condotrack_payments")
             .select {
                 filter { eq("unit_id", unitId) }
             }
             .decodeList<PaymentRow>()
+            .filter { it.residentId == null || it.residentId == residentId }
             .map {
                 PaymentRecord(
                     id = it.id,
@@ -58,10 +60,10 @@ class BillingRepository {
     suspend fun getManagementSnapshot(month: String): ManagementBillingSnapshot {
         val units = getBillableUnits()
         val allBills = getAllBillRows()
-        val registeredUnitIds = units.mapTo(mutableSetOf()) { it.id }
+        val registeredResidentIds = units.mapTo(mutableSetOf()) { it.residentId }
         val mappedBills = toManagementBills(
-            allBills.filter { it.unitId in registeredUnitIds },
-            units.associateBy { it.id }
+            allBills.filter { it.residentId in registeredResidentIds },
+            units.associateBy { it.residentId }
         )
         return ManagementBillingSnapshot(
             bills = mappedBills.filter { it.billingMonth == month },
@@ -75,10 +77,12 @@ class BillingRepository {
         units: Map<String, BillableUnit>
     ): List<ManagementBill> =
         bills
-            .map { bill ->
-                val unit = units.getValue(bill.unitId)
+            .mapNotNull { bill ->
+                val residentId = bill.residentId ?: return@mapNotNull null
+                val unit = units[residentId] ?: return@mapNotNull null
                 ManagementBill(
                     id = bill.id,
+                    residentId = residentId,
                     unitId = bill.unitId,
                     unitCode = unit.unitCode,
                     residentName = unit.residentName,
@@ -93,22 +97,23 @@ class BillingRepository {
 
     suspend fun getBillableUnits(): List<BillableUnit> {
         val profiles = getAllProfileRows()
-            .filter { it.unitId != null }
-        val profilesByUnitId = profiles.associateBy { requireNotNull(it.unitId) }
-        val registeredUnitIds = profiles.mapNotNull { it.unitId }.toSet()
-        val allUnits = getAllUnitRows()
-            .map { unit ->
+            .filter { it.role.equals("RESIDENT", true) && it.unitId != null }
+        val unitsById = getAllUnitRows().associateBy { it.id }
+        return profiles
+            .mapNotNull { profile ->
+                val unit = profile.unitId?.let(unitsById::get)
+                    ?: return@mapNotNull null
                 BillableUnit(
                     id = unit.id,
                     block = unit.block,
                     floor = unit.floorNumber,
                     room = unit.roomNumber,
                     unitCode = unit.unitCode,
-                    residentName = profilesByUnitId[unit.id]?.fullName.orEmpty()
+                    residentName = profile.fullName,
+                    residentId = profile.userId
                 )
             }
-        return BillingRules.registeredUnits(allUnits, registeredUnitIds)
-            .sortedWith(compareBy({ it.block }, { it.floor }, { it.room }))
+            .sortedWith(compareBy({ it.block }, { it.floor }, { it.room }, { it.residentName }))
     }
 
     suspend fun issueBills(
@@ -123,14 +128,18 @@ class BillingRepository {
         require(amountError == null) { amountError ?: "Enter a valid amount." }
 
         val eligibleUnits = BillingRules.unitsForScope(getBillableUnits(), scope)
-        val existingUnitIds = getAllBillRows(month)
-            .mapTo(mutableSetOf()) { it.unitId }
-        val missingUnits = eligibleUnits.filterNot { it.id in existingUnitIds }
+        val existingResidentIds = getAllBillRows(month)
+            .mapNotNullTo(mutableSetOf()) { it.residentId }
+        val missingUnits = BillingRules.missingBillRecipients(
+            eligibleUnits,
+            existingResidentIds
+        )
 
         if (missingUnits.isNotEmpty()) {
             client.from("condotrack_bills").insert(
                 missingUnits.map { unit ->
                     NewBillPayload(
+                        residentId = unit.residentId,
                         unitId = unit.id,
                         billingMonth = month,
                         amount = amount,
@@ -183,6 +192,8 @@ class BillingRepository {
         val receiptNumber = createReceiptNumber()
         val payload = NewPaymentPayload(
             billId = storedBill.id,
+            residentId = storedBill.residentId
+                ?: error("Bill owner could not be loaded."),
             unitId = storedBill.unitId,
             amount = storedBill.amount,
             method = method,

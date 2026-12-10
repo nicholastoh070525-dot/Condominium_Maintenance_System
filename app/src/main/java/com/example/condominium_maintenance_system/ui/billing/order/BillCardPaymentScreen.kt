@@ -70,14 +70,6 @@ fun BillCardPaymentScreen(
     val validation = CardPaymentRules.validate(fields, Calendar.getInstance())
     val expiryError = CardPaymentRules.expiryErrorMessage(expiry.text)
     val cvvError = CardPaymentRules.cvvErrorMessage(cvv)
-    val cardNumberHasInvalidCharacters =
-        CardPaymentRules.hasInvalidCardNumberCharacters(cardNumber.text)
-    val expiryHasInvalidCharacters = expiry.text.any {
-        !it.isDigit() && it != '/'
-    }
-    val expiryHasInvalidMonth = CardPaymentRules.hasInvalidExpiryMonth(expiry.text)
-    val expiryHasCompleteInput = expiry.text.count(Char::isDigit) >= 4
-    val cvvHasInvalidCharacters = cvv.any { !it.isDigit() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = "Card payment", onBack = onBack)
@@ -144,9 +136,8 @@ fun BillCardPaymentScreen(
                             label = { Text("Card number") },
                             placeholder = { Text("1234 5678 9012 3456") },
                             singleLine = true,
-                            isError = (showErrors || cardNumberHasInvalidCharacters) &&
-                                validation.cardNumberError != null,
-                            supportingText = if (showErrors || cardNumberHasInvalidCharacters) {
+                            isError = showErrors && validation.cardNumberError != null,
+                            supportingText = if (showErrors) {
                                 validation.cardNumberError?.let { error -> { Text(error) } }
                             } else {
                                 null
@@ -165,19 +156,8 @@ fun BillCardPaymentScreen(
                                 },
                                 label = { Text("MM/YY") },
                                 singleLine = true,
-                                isError = (
-                                    showErrors ||
-                                        expiryHasInvalidCharacters ||
-                                        expiryHasInvalidMonth ||
-                                        expiryHasCompleteInput
-                                    ) &&
-                                    validation.expiryError != null,
-                                supportingText = if (
-                                    showErrors ||
-                                    expiryHasInvalidCharacters ||
-                                    expiryHasInvalidMonth ||
-                                    expiryHasCompleteInput
-                                ) {
+                                isError = showErrors && validation.expiryError != null,
+                                supportingText = if (showErrors) {
                                     expiryError?.let { error -> { Text(error) } }
                                 } else {
                                     null
@@ -195,9 +175,8 @@ fun BillCardPaymentScreen(
                                 },
                                 label = { Text("CVV") },
                                 singleLine = true,
-                                isError = (showErrors || cvvHasInvalidCharacters) &&
-                                    validation.cvvError != null,
-                                supportingText = if (showErrors || cvvHasInvalidCharacters) {
+                                isError = showErrors && validation.cvvError != null,
+                                supportingText = if (showErrors) {
                                     cvvError?.let { error -> { Text(error) } }
                                 } else {
                                     null

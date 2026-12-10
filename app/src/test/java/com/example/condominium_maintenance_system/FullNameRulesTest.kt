@@ -22,6 +22,18 @@ class FullNameRulesTest {
     }
 
     @Test
+    fun keyboardDoubleSpacePeriodIsRestoredAsSpaces() {
+        assertEquals(
+            "nicholas  ",
+            FullNameRules.updateTypedInput("nicholas ", "nicholas. ")
+        )
+        assertEquals(
+            "nicholas.",
+            FullNameRules.updateTypedInput("nicholas", "nicholas.")
+        )
+    }
+
+    @Test
     fun fullNameRejectsDigitsAndSymbols() {
         assertEquals(
             "Full name can only contain letters and spaces.",

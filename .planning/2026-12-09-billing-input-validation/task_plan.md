@@ -208,6 +208,13 @@ Phase 30
 - [x] Run focused tests, full tests, and debug build
 - **Status:** complete
 
+### Phase 31: Account-Deletion Login Password
+- [x] Add failing login-password validation test
+- [x] Re-authenticate with the signed-in account password
+- [x] Change the dialog label to Login password
+- [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
 ## Decisions Made
 | Decision | Rationale |
 |----------|-----------|

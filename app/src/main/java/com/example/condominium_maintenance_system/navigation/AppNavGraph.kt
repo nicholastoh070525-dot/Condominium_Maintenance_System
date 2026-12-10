@@ -306,7 +306,9 @@ private fun AuthenticatedCondoTrack(
         notificationViewModel.load(currentProfile)
         when (role) {
             UserRole.RESIDENT -> {
-                currentProfile.unitId?.let(billingViewModel::load)
+                currentProfile.unitId?.let { unitId ->
+                    billingViewModel.load(currentProfile.id, unitId)
+                }
             }
             UserRole.MANAGEMENT -> managementBillingViewModel.load()
         }
@@ -329,7 +331,7 @@ private fun AuthenticatedCondoTrack(
             PushTokenSync.sync(context) { deviceToken = it }
         }
         if (role == UserRole.RESIDENT && currentProfile.unitId != null) {
-            billingViewModel.load(currentProfile.unitId)
+            billingViewModel.load(currentProfile.id, currentProfile.unitId)
         } else if (role == UserRole.MANAGEMENT) {
             managementBillingViewModel.load()
         }
@@ -430,9 +432,15 @@ private fun AuthenticatedCondoTrack(
         navigation = navigation.navigateToReceipt()
     }
 
-    fun processBillPayment(bill: MaintenanceFee, unitId: String, method: String) {
+    fun processBillPayment(
+        bill: MaintenanceFee,
+        residentId: String,
+        unitId: String,
+        method: String
+    ) {
         billingViewModel.pay(
             bill = bill,
+            residentId = residentId,
             unitId = unitId,
             method = method
         ) { payment ->
@@ -987,7 +995,12 @@ private fun AuthenticatedCondoTrack(
                             processing = billingState.paying,
                             onBack = ::goBack,
                             onPay = {
-                                processBillPayment(bill, unitId, selectedPaymentMethod)
+                                processBillPayment(
+                                    bill,
+                                    currentProfile.id,
+                                    unitId,
+                                    selectedPaymentMethod
+                                )
                             }
                         )
                     } else {
@@ -1011,7 +1024,12 @@ private fun AuthenticatedCondoTrack(
                             processing = billingState.paying,
                             onBack = ::goBack,
                             onProcessPayment = {
-                                processBillPayment(bill, unitId, selectedPaymentMethod)
+                                processBillPayment(
+                                    bill,
+                                    currentProfile.id,
+                                    unitId,
+                                    selectedPaymentMethod
+                                )
                             }
                         )
                     } else {

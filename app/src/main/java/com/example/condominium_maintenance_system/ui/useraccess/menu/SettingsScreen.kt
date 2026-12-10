@@ -136,7 +136,10 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         enabled = !deletingAccount,
-                        label = { Text("Current password") },
+                        label = { Text("Login password") },
+                        supportingText = {
+                            Text("Enter the password you use to sign in to this account.")
+                        },
                         visualTransformation = PasswordVisualTransformation(mask = '*')
                     )
                 }

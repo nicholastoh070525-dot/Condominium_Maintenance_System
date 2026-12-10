@@ -50,6 +50,7 @@ data class VisitorRow(
 @Serializable
 data class BillRow(
     val id: String,
+    @SerialName("resident_id") val residentId: String? = null,
     @SerialName("unit_id") val unitId: String,
     @SerialName("billing_month") val billingMonth: String,
     val amount: Double,
@@ -60,6 +61,7 @@ data class BillRow(
 
 @Serializable
 data class NewBillPayload(
+    @SerialName("resident_id") val residentId: String,
     @SerialName("unit_id") val unitId: String,
     @SerialName("billing_month") val billingMonth: String,
     val amount: Double,
@@ -71,6 +73,7 @@ data class NewBillPayload(
 data class PaymentRow(
     val id: String,
     @SerialName("bill_id") val billId: String,
+    @SerialName("resident_id") val residentId: String? = null,
     val amount: Double,
     val method: String,
     @SerialName("paid_at") val paidAt: String,
@@ -104,6 +107,7 @@ data class NewVisitorPayload(
 @Serializable
 data class NewPaymentPayload(
     @SerialName("bill_id") val billId: String,
+    @SerialName("resident_id") val residentId: String,
     @SerialName("unit_id") val unitId: String,
     val amount: Double,
     val method: String,

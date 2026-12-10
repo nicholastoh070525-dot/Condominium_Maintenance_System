@@ -353,24 +353,20 @@ fun CreateBillsScreen(
     var dueDateField by remember { mutableStateOf(TextFieldValue("")) }
     var showReview by remember { mutableStateOf(false) }
     var showMonthPicker by remember { mutableStateOf(false) }
+    var showValidation by remember { mutableStateOf(false) }
     val dueDateInput = dueDateField.text
 
     val selectedUnits = units
-    val existingUnitIds = existingBills.mapTo(mutableSetOf()) { it.unitId }
-    val newUnits = selectedUnits.filterNot { it.id in existingUnitIds }
+    val existingResidentIds = existingBills.mapTo(mutableSetOf()) { it.residentId }
+    val newUnits = selectedUnits.filterNot { it.residentId in existingResidentIds }
     val skipped = selectedUnits.size - newUnits.size
-    val amountError = amount.takeIf { it.isNotEmpty() }?.let(BillingRules::billAmountError)
-    val dueDateValidationError =
-        dueDateInput.takeIf { it.isNotEmpty() }?.let(BillingRules::billDueDateError)
-    val dueDateError = dueDateValidationError?.takeIf {
-        BillingRules.shouldShowBillDueDateError(dueDateInput)
-    }
-    val parsedAmount = amount.trim().toDoubleOrNull()?.takeIf { amountError == null }
-    val hasValidDueDate = dueDateInput.isNotBlank() && dueDateValidationError == null
-    val canReview = newUnits.isNotEmpty() &&
-        parsedAmount != null &&
-        hasValidDueDate &&
-        !loading
+    val amountValidationError = BillingRules.billAmountError(amount)
+    val dueDateValidationError = BillingRules.billDueDateError(dueDateInput)
+    val amountError = amountValidationError.takeIf { showValidation }
+    val dueDateError = dueDateValidationError.takeIf { showValidation }
+    val parsedAmount = amount.trim().toDoubleOrNull()?.takeIf { amountValidationError == null }
+    val noEligibleUnitsError = "All registered units already have a bill for this month."
+        .takeIf { showValidation && newUnits.isEmpty() }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Create bills", onBack = onBack)
@@ -429,7 +425,10 @@ fun CreateBillsScreen(
             item {
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it },
+                    onValueChange = {
+                        amount = it
+                        showValidation = false
+                    },
                     label = { Text("Amount per unit") },
                     prefix = { Text("RM ") },
                     supportingText = {
@@ -446,6 +445,7 @@ fun CreateBillsScreen(
                 OutlinedTextField(
                     value = dueDateField,
                     onValueChange = {
+                        showValidation = false
                         val change = BillingRules.applyBillDueDateInputChange(
                             previous = dueDateField.text,
                             proposed = it.text,
@@ -496,10 +496,27 @@ fun CreateBillsScreen(
                 }
             }
             item {
+                noEligibleUnitsError?.let { message ->
+                    Text(
+                        message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 PrimaryActionButton(
                     text = if (saving) "Issuing bills…" else "Review and issue",
-                    enabled = canReview && !saving,
-                    onClick = { showReview = true }
+                    enabled = !loading && !saving,
+                    onClick = {
+                        showValidation = true
+                        if (
+                            newUnits.isNotEmpty() &&
+                            amountValidationError == null &&
+                            dueDateValidationError == null
+                        ) {
+                            showReview = true
+                        }
+                    }
                 )
             }
         }
