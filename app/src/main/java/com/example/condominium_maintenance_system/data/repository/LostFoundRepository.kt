@@ -48,7 +48,7 @@ class LostFoundRepository {
                 title = title,
                 description = description,
                 contact = contact,
-                status = if (kind == "Found") "Unclaimed" else "Lost"
+                status = "UNCLAIMED"
             )
         )
     }

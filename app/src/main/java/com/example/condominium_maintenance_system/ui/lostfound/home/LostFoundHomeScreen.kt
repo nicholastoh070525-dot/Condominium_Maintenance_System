@@ -220,11 +220,12 @@ private fun PostCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             StatusPill(item.kind, if (item.kind == "Found") PillTone.BLUE else PillTone.GOLD)
+            StatusPill(
+                item.statusLabel(),
+                if (resolved) PillTone.GREEN else PillTone.CORAL
+            )
             if (item.authorRole == UserRole.MANAGEMENT) {
                 StatusPill("Management", PillTone.PURPLE)
-            }
-            if (resolved) {
-                StatusPill(item.status, PillTone.GREEN)
             }
         }
         Spacer(Modifier.height(10.dp))

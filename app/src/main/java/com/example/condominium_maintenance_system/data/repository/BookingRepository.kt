@@ -1,11 +1,13 @@
 package com.example.condominium_maintenance_system.data.repository
 
 import com.example.condominium_maintenance_system.data.model.FacilityBookingRow
+import com.example.condominium_maintenance_system.data.model.BookingHistoryDismissalRow
 import com.example.condominium_maintenance_system.data.model.FacilityBlockRow
 import com.example.condominium_maintenance_system.data.model.FacilityRow
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.data.model.NewFacilityBookingPayload
 import com.example.condominium_maintenance_system.data.model.NewFacilityPayload
+import com.example.condominium_maintenance_system.data.model.NewBookingHistoryDismissalPayload
 import com.example.condominium_maintenance_system.data.remote.SupabaseProvider
 import com.example.condominium_maintenance_system.data.model.BookingBlockScope
 import com.example.condominium_maintenance_system.data.model.FacilityBlock
@@ -22,6 +24,7 @@ import java.util.Calendar
 
 private const val TABLE = "condotrack_facility_bookings"
 private const val FACILITY_TABLE = "condotrack_facilities"
+private const val HISTORY_DISMISSAL_TABLE = "condotrack_booking_history_dismissals"
 
 class BookingRepository {
     private val client
@@ -33,6 +36,33 @@ class BookingRepository {
             .decodeList<FacilityBookingRow>()
             .map { it.toDomain() }
             .sortedWith(compareBy({ it.date }, { it.slot }))
+
+    suspend fun getDismissedBookingHistoryIds(userId: String): Set<String> =
+        client.from(HISTORY_DISMISSAL_TABLE)
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<BookingHistoryDismissalRow>()
+            .mapTo(mutableSetOf()) { it.bookingId }
+
+    suspend fun dismissBookingHistory(bookingId: String, userId: String) {
+        val alreadyDismissed = client.from(HISTORY_DISMISSAL_TABLE)
+            .select {
+                filter {
+                    eq("booking_id", bookingId)
+                    eq("user_id", userId)
+                }
+                limit(1)
+            }
+            .decodeList<BookingHistoryDismissalRow>()
+            .isNotEmpty()
+        if (!alreadyDismissed) {
+            client.from(HISTORY_DISMISSAL_TABLE).insert(
+                NewBookingHistoryDismissalPayload(
+                    bookingId = bookingId,
+                    userId = userId
+                )
+            )
+        }
+    }
 
     suspend fun create(profile: UserProfile, booking: FacilityBooking) {
         val unitCode = profile.unitCode

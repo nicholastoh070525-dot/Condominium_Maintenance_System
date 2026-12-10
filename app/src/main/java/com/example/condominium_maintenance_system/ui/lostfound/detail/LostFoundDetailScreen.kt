@@ -172,7 +172,7 @@ fun LostFoundDetailScreen(
         val action = if (post.kind == "Found") "returned to its owner" else "claimed"
         AlertDialog(
             onDismissRequest = { showResolvePost = false },
-            title = { Text(if (post.kind == "Found") "Mark as returned?" else "Mark as claimed?") },
+            title = { Text("Mark as claimed?") },
             text = { Text("Confirm that \"${post.title}\" has been $action.") },
             confirmButton = {
                 TextButton(
@@ -330,9 +330,10 @@ private fun PostDetailCard(
                 if (item.authorRole == UserRole.MANAGEMENT) {
                     StatusPill("Management", PillTone.PURPLE)
                 }
-                if (item.isResolved()) {
-                    StatusPill(item.status, PillTone.GREEN)
-                }
+                StatusPill(
+                    item.statusLabel(),
+                    if (item.isResolved()) PillTone.GREEN else PillTone.CORAL
+                )
                 if (mine) {
                     StatusPill("Your post", PillTone.BLUE)
                 }
@@ -360,7 +361,7 @@ private fun PostDetailCard(
             }
             if (item.canMarkResolved(profile)) {
                 PrimaryActionButton(
-                    text = if (item.kind == "Found") "Mark as returned" else "Mark as claimed",
+                    text = "Mark as claimed",
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
                     onMarkResolved()

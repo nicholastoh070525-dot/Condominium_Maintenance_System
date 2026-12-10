@@ -300,7 +300,7 @@ private fun AuthenticatedCondoTrack(
     fun refreshCurrentUserData() {
         profileViewModel.load(signedInProfile.id, role)
         visitorViewModel.load(role, signedInProfile.id)
-        bookingViewModel.load()
+        bookingViewModel.load(currentProfile.id)
         maintenanceViewModel.load(role, signedInProfile.id, currentProfile.unitCode)
         lostFoundViewModel.load()
         notificationViewModel.load(currentProfile)
@@ -321,7 +321,7 @@ private fun AuthenticatedCondoTrack(
     LaunchedEffect(signedInProfile.id, role, currentProfile.unitId, notificationsEnabled) {
         profileViewModel.load(signedInProfile.id, role)
         visitorViewModel.load(role, signedInProfile.id)
-        bookingViewModel.load()
+        bookingViewModel.load(currentProfile.id)
         lostFoundViewModel.load()
         maintenanceViewModel.load(role, signedInProfile.id, currentProfile.unitCode)
         notificationViewModel.load(currentProfile)
@@ -382,7 +382,7 @@ private fun AuthenticatedCondoTrack(
     }
     LaunchedEffect(destination, role) {
         if (destination == AppDestination.BOOKINGS) {
-            bookingViewModel.load()
+            bookingViewModel.load(currentProfile.id)
         }
         if (role == UserRole.MANAGEMENT &&
             destination in setOf(AppDestination.BILLING, AppDestination.APPROVED_OUTCOMES)
@@ -717,7 +717,7 @@ private fun AuthenticatedCondoTrack(
                                 "USER"
                             )
                             maintenanceViewModel.refresh()
-                            bookingViewModel.load()
+                            bookingViewModel.load(currentProfile.id)
                         }
                     },
                     onStartTask = { task, assignment ->
@@ -726,7 +726,7 @@ private fun AuthenticatedCondoTrack(
                             managerId = currentProfile.id,
                             assignment = assignment
                         ) {
-                            bookingViewModel.load()
+                            bookingViewModel.load(currentProfile.id)
                         }
                     },
                     onUpdateTask = { task, status, report, photos ->
@@ -748,7 +748,7 @@ private fun AuthenticatedCondoTrack(
                                 null,
                                 "USER"
                             )
-                            bookingViewModel.load()
+                            bookingViewModel.load(currentProfile.id)
                         }
                     },
                     onDeleteTask = { task ->
@@ -816,6 +816,12 @@ private fun AuthenticatedCondoTrack(
                     },
                     onDeleteBooking = { booking ->
                         bookingViewModel.deleteBooking(booking, currentProfile.id)
+                    },
+                    onDismissBookingHistory = { booking ->
+                        bookingViewModel.dismissBookingHistory(booking, currentProfile.id)
+                    },
+                    onClearBookingHistory = { bookings ->
+                        bookingViewModel.clearBookingHistory(bookings, currentProfile.id)
                     },
                     onAddFacility = { name, symbol -> bookingViewModel.addFacility(name, symbol) },
                     onDeleteFacility = { bookingViewModel.deleteFacility(it) },

@@ -128,6 +128,19 @@ data class FacilityBookingRow(
 )
 
 @Serializable
+data class BookingHistoryDismissalRow(
+    @SerialName("booking_id") val bookingId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("dismissed_at") val dismissedAt: String? = null
+)
+
+@Serializable
+data class NewBookingHistoryDismissalPayload(
+    @SerialName("booking_id") val bookingId: String,
+    @SerialName("user_id") val userId: String
+)
+
+@Serializable
 data class NewFacilityBookingPayload(
     @SerialName("resident_id") val residentId: String,
     @SerialName("resident_name") val residentName: String,

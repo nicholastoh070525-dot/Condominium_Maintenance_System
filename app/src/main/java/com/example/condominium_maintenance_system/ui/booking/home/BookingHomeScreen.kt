@@ -1,6 +1,7 @@
 package com.example.condominium_maintenance_system.ui.booking.home
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -10,6 +11,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
@@ -22,12 +24,14 @@ import com.example.condominium_maintenance_system.ui.theme.*
 import java.util.Calendar
 import com.example.condominium_maintenance_system.data.model.UserRole
 import com.example.condominium_maintenance_system.data.model.BookingBlockScope
+import com.example.condominium_maintenance_system.data.model.BookingListCategory
 import com.example.condominium_maintenance_system.data.model.FacilityBlock
 import com.example.condominium_maintenance_system.data.model.FacilityBooking
 import com.example.condominium_maintenance_system.data.model.Facility
 import com.example.condominium_maintenance_system.data.model.formatMinutes
 import com.example.condominium_maintenance_system.data.model.occupiesSlot
 import com.example.condominium_maintenance_system.data.model.overlaps
+import com.example.condominium_maintenance_system.data.model.listCategory
 import com.example.condominium_maintenance_system.data.model.timeRangeLabel
 import com.example.condominium_maintenance_system.ui.booking.addDays
 import com.example.condominium_maintenance_system.ui.booking.addMonths
@@ -47,6 +51,17 @@ private const val LAST_YEAR = 2100
 
 // What the calendar card shows: the days of a month, the 12 months of a year, or a page of years
 private enum class CalendarMode { DAYS, MONTHS, YEARS }
+
+private enum class ResidentBookingTab(val label: String) {
+    BOOK("Book"),
+    MY_BOOKINGS("My bookings")
+}
+
+private enum class ManagementBookingTab(val label: String) {
+    REQUESTS("Requests"),
+    SCHEDULE("Schedule"),
+    FACILITIES("Facilities")
+}
 
 private val monthButtons = listOf(
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
@@ -145,6 +160,8 @@ fun BookingScreen(
     onAddBooking: (FacilityBooking) -> Unit,
     onBookingAction: (FacilityBooking, String) -> Unit,
     onDeleteBooking: (FacilityBooking) -> Unit = {},
+    onDismissBookingHistory: (FacilityBooking) -> Unit = {},
+    onClearBookingHistory: (List<FacilityBooking>) -> Unit = {},
     onAddFacility: (String, String) -> Unit,
     onDeleteFacility: (Facility) -> Unit,
     onAction: (String) -> Unit
@@ -164,9 +181,32 @@ fun BookingScreen(
     var showTimetable by remember { mutableStateOf(false) }
     var bookingDetails by remember { mutableStateOf<FacilityBooking?>(null) }
     var bookingDecision by remember { mutableStateOf<BookingDecision?>(null) }
+    var residentBookingCategory by remember { mutableStateOf(BookingListCategory.PENDING) }
+    var managementBookingCategory by remember { mutableStateOf(BookingListCategory.PENDING) }
+    var revealedHistoryBookingId by remember { mutableStateOf<String?>(null) }
+    var historyBookingToDelete by remember { mutableStateOf<FacilityBooking?>(null) }
+    var showClearBookingHistory by remember { mutableStateOf(false) }
+    var residentTab by remember { mutableStateOf(ResidentBookingTab.BOOK) }
+    var managementTab by remember { mutableStateOf(ManagementBookingTab.REQUESTS) }
+    var showDateCalendar by remember { mutableStateOf(false) }
     val myBookings = bookings
         .filter { it.unit == residentUnit }
         .sortedWith(compareBy({ it.date }, { it.startMinute }))
+    val residentBookingsByCategory = myBookings.groupBy { it.listCategory(today) }
+    val managementBookingsByCategory = bookings.groupBy { it.listCategory(today) }
+    val selectedResidentBookings = residentBookingsByCategory[residentBookingCategory].orEmpty()
+    val selectedManagementBookings = managementBookingsByCategory[managementBookingCategory].orEmpty()
+    val activeHistoryBookings = if (role == UserRole.RESIDENT) {
+        residentBookingsByCategory[BookingListCategory.HISTORY].orEmpty()
+    } else {
+        managementBookingsByCategory[BookingListCategory.HISTORY].orEmpty()
+    }
+    val availableFacilities = facilities.filter { facility ->
+        blockForFacility(facilityBlocks, facility, selectedDate) == null
+    }
+    val blockedFacilities = facilities.filter { facility ->
+        blockForFacility(facilityBlocks, facility, selectedDate) != null
+    }
     val maxDate = makeDate(LAST_YEAR, 12, 31)
 
     // Jump to one date and show its month in the calendar
@@ -204,8 +244,37 @@ fun BookingScreen(
             title = "Facility booking",
             onBack = onBack,
             trailing = GlyphType.CALENDAR,
-            onTrailing = { selectDate(today) }
+            onTrailing = {
+                if (role == UserRole.RESIDENT) {
+                    residentTab = ResidentBookingTab.BOOK
+                    showDateCalendar = !showDateCalendar
+                } else {
+                    managementTab = ManagementBookingTab.SCHEDULE
+                }
+            }
         )
+        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+            if (role == UserRole.RESIDENT) {
+                SlidingSegmentedControl(
+                    labels = ResidentBookingTab.entries.map { it.label },
+                    selectedIndex = residentTab.ordinal,
+                    onSelected = { index ->
+                        residentTab = ResidentBookingTab.entries[index]
+                        showDateCalendar = false
+                        revealedHistoryBookingId = null
+                    }
+                )
+            } else {
+                SlidingSegmentedControl(
+                    labels = ManagementBookingTab.entries.map { it.label },
+                    selectedIndex = managementTab.ordinal,
+                    onSelected = { index ->
+                        managementTab = ManagementBookingTab.entries[index]
+                        revealedHistoryBookingId = null
+                    }
+                )
+            }
+        }
         PullRefreshContainer(
             refreshing = loading,
             onRefresh = onRefresh,
@@ -216,70 +285,90 @@ fun BookingScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            item {
-                Text(
-                    if (role == UserRole.RESIDENT) "Book your shared space" else "Facility operations",
-                    style = MaterialTheme.typography.headlineLarge
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (role == UserRole.RESIDENT) {
-                        "Check availability, send a request and follow the approval status."
-                    } else {
-                        "Review resident bookings and manage facility availability."
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (role == UserRole.RESIDENT && residentTab == ResidentBookingTab.BOOK) {
+                item {
+                    BookingDateSummaryCard(
+                        selectedDate = selectedDate,
+                        today = today,
+                        calendarOpen = showDateCalendar,
+                        onToggleCalendar = { showDateCalendar = !showDateCalendar }
+                    )
+                }
+                item {
+                    BookingAvailabilitySummary(
+                        facilityCount = facilities.size,
+                        availableCount = availableFacilities.size,
+                        blockedFacilities = blockedFacilities
+                    )
+                }
             }
-
-            item {
-                SectionTitle("Choose a date")
-                Spacer(Modifier.height(10.dp))
-                CalendarPicker(
-                    mode = calendarMode,
-                    year = viewYear,
-                    month = viewMonth,
-                    pickerYear = pickerYear,
-                    selectedDate = selectedDate,
-                    today = today,
-                    bookedCount = { date ->
-                        bookings.count { it.date == date && it.occupiesSlot() } +
-                                facilityBlocks.count { it.date == date }
-                    },
-                    onSelectDate = { selectedDate = it },
-                    onPreviousMonth = {
-                        val previous = addMonths(viewYear, viewMonth, -1)
-                        showMonth(previous.first, previous.second)
-                    },
-                    onNextMonth = {
-                        val next = addMonths(viewYear, viewMonth, 1)
-                        showMonth(next.first, next.second)
-                    },
-                    onOpenMonths = {
-                        pickerYear = viewYear
-                        calendarMode = CalendarMode.MONTHS
-                    },
-                    onOpenYears = { calendarMode = CalendarMode.YEARS },
-                    onPickerYearChange = { pickerYear = it },
-                    onYearChosen = {
-                        pickerYear = it
-                        calendarMode = CalendarMode.MONTHS
-                    },
-                    onMonthChosen = { chosenYear, chosenMonth ->
-                        if (chosenYear == viewYear && chosenMonth == viewMonth) {
-                            calendarMode = CalendarMode.DAYS
-                        } else {
-                            showMonth(chosenYear, chosenMonth)
+            if (
+                (role == UserRole.RESIDENT &&
+                    residentTab == ResidentBookingTab.BOOK &&
+                    showDateCalendar) ||
+                (role == UserRole.MANAGEMENT &&
+                    managementTab == ManagementBookingTab.SCHEDULE)
+            ) {
+                item {
+                    SectionTitle("Choose a date")
+                    Spacer(Modifier.height(10.dp))
+                    CalendarPicker(
+                        mode = calendarMode,
+                        year = viewYear,
+                        month = viewMonth,
+                        pickerYear = pickerYear,
+                        selectedDate = selectedDate,
+                        today = today,
+                        bookedCount = { date ->
+                            bookings.count { it.date == date && it.occupiesSlot() } +
+                                    facilityBlocks.count { it.date == date }
+                        },
+                        onSelectDate = {
+                            selectedDate = it
+                            if (role == UserRole.RESIDENT) showDateCalendar = false
+                        },
+                        onPreviousMonth = {
+                            val previous = addMonths(viewYear, viewMonth, -1)
+                            showMonth(previous.first, previous.second)
+                        },
+                        onNextMonth = {
+                            val next = addMonths(viewYear, viewMonth, 1)
+                            showMonth(next.first, next.second)
+                        },
+                        onOpenMonths = {
+                            pickerYear = viewYear
+                            calendarMode = CalendarMode.MONTHS
+                        },
+                        onOpenYears = { calendarMode = CalendarMode.YEARS },
+                        onPickerYearChange = { pickerYear = it },
+                        onYearChosen = {
+                            pickerYear = it
+                            calendarMode = CalendarMode.MONTHS
+                        },
+                        onMonthChosen = { chosenYear, chosenMonth ->
+                            if (chosenYear == viewYear && chosenMonth == viewMonth) {
+                                calendarMode = CalendarMode.DAYS
+                            } else {
+                                showMonth(chosenYear, chosenMonth)
+                            }
+                        },
+                        onToday = {
+                            selectDate(today)
+                            if (role == UserRole.RESIDENT) showDateCalendar = false
                         }
-                    },
-                    onToday = { selectDate(today) }
-                )
+                    )
+                }
             }
-            item {
-                TimetableEntryCard(onClick = { showTimetable = true })
+            if (
+                (role == UserRole.RESIDENT && residentTab == ResidentBookingTab.BOOK) ||
+                (role == UserRole.MANAGEMENT && managementTab == ManagementBookingTab.SCHEDULE)
+            ) {
+                item {
+                    TimetableEntryCard(onClick = { showTimetable = true })
+                }
             }
             if (role == UserRole.RESIDENT) {
+                if (residentTab == ResidentBookingTab.BOOK) {
                 item {
                     SectionTitle("Facilities on ${dayLabel(selectedDate)}")
                 }
@@ -299,58 +388,75 @@ fun BookingScreen(
                 if (facilities.isEmpty()) {
                     item { EmptyStateCard("No facilities yet", "Management has not added any facilities.") }
                 }
+                }
+                if (residentTab == ResidentBookingTab.MY_BOOKINGS) {
                 item {
-                    val availableFacilities = facilities.filter { facility ->
-                        blockForFacility(facilityBlocks, facility, selectedDate) == null
-                    }
-                    PrimaryActionButton(
-                        "Book a facility",
-                        enabled = !loading && availableFacilities.isNotEmpty()
-                    ) {
-                        openBooking(availableFacilities.firstOrNull()?.name ?: "")
-                    }
+                    SectionTitle(
+                        title = "My bookings",
+                        action = if (
+                            residentBookingCategory == BookingListCategory.HISTORY &&
+                            selectedResidentBookings.isNotEmpty()
+                        ) {
+                            "Clear history"
+                        } else {
+                            null
+                        },
+                        onAction = { showClearBookingHistory = true }
+                    )
                 }
                 item {
-                    SectionTitle("My bookings")
+                    BookingCategoryChips(
+                        selected = residentBookingCategory,
+                        grouped = residentBookingsByCategory,
+                        onSelected = {
+                            residentBookingCategory = it
+                            revealedHistoryBookingId = null
+                        }
+                    )
                 }
-                items(myBookings) { booking ->
-                    CondoCard(
-                        modifier = Modifier.clickable { bookingDetails = booking }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(booking.facility, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    booking.time,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusPill(booking.status, statusTone(booking.status))
-                        }
-                        if (booking.status == "Pending" && booking.id.isNotBlank()) {
-                            TextButton(
-                                onClick = { bookingToDelete = booking },
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) {
-                                Text("Delete")
-                            }
-                        } else if (booking.occupiesSlot() && booking.date >= today) {
-                            TextButton(
-                                onClick = { bookingToCancel = booking },
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Text("Cancel booking")
-                            }
-                        }
+                items(selectedResidentBookings, key = { it.id }) { booking ->
+                    val content: @Composable () -> Unit = {
+                        ResidentBookingCard(
+                            booking = booking,
+                            onClick = {
+                                if (revealedHistoryBookingId == booking.id) {
+                                    revealedHistoryBookingId = null
+                                } else {
+                                    bookingDetails = booking
+                                }
+                            },
+                            onDelete = { bookingToDelete = booking },
+                            onCancel = { bookingToCancel = booking }
+                        )
+                    }
+                    if (residentBookingCategory == BookingListCategory.HISTORY) {
+                        SwipeableBookingHistoryRow(
+                            bookingId = booking.id,
+                            revealed = revealedHistoryBookingId == booking.id,
+                            onReveal = { revealedHistoryBookingId = booking.id },
+                            onClose = {
+                                if (revealedHistoryBookingId == booking.id) {
+                                    revealedHistoryBookingId = null
+                                }
+                            },
+                            onDelete = { historyBookingToDelete = booking },
+                            content = content
+                        )
+                    } else {
+                        content()
                     }
                 }
-                if (myBookings.isEmpty()) {
-                    item { EmptyStateCard("No bookings yet", "Your facility requests will appear here.") }
+                if (selectedResidentBookings.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            "No ${residentBookingCategory.label.lowercase()} bookings",
+                            bookingCategoryEmptyMessage(residentBookingCategory, isManagement = false)
+                        )
+                    }
+                }
                 }
             } else {
+                if (managementTab == ManagementBookingTab.FACILITIES) {
                 item {
                     SectionTitle("Manage facilities", action = "Add facility") { showAddFacility = true }
                 }
@@ -360,66 +466,85 @@ fun BookingScreen(
                 if (facilities.isEmpty()) {
                     item { EmptyStateCard("No facilities yet", "Tap Add facility to create the first one.") }
                 }
+                }
+                if (managementTab == ManagementBookingTab.REQUESTS) {
                 item {
-                    SectionTitle("Booking requests", action = "View all") { onAction("All bookings opened.") }
-                }
-                items(bookings.filter { it.status == "Pending" }) { booking ->
-                    CondoCard(
-                        modifier = Modifier.clickable { bookingDetails = booking }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(booking.facility, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${booking.unit} · ${booking.time}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusPill("Pending", PillTone.GOLD)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                bookingDecision = BookingDecision(booking, "Approved")
-                            }) {
-                                Text("Approve")
-                            }
-                            TextButton(
-                                onClick = {
-                                    bookingDecision = BookingDecision(booking, "Rejected")
-                                },
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Text("Reject")
-                            }
-                        }
-                    }
-                }
-                if (bookings.none { it.status == "Pending" }) {
-                    item { EmptyStateCard("All requests reviewed", "New facility bookings will appear here.") }
+                    SectionTitle(
+                        title = "Booking requests",
+                        action = if (
+                            managementBookingCategory == BookingListCategory.HISTORY &&
+                            selectedManagementBookings.isNotEmpty()
+                        ) {
+                            "Clear history"
+                        } else {
+                            null
+                        },
+                        onAction = { showClearBookingHistory = true }
+                    )
                 }
                 item {
-                    SectionTitle("Approved bookings", action = "Calendar") { onAction("Approved facility calendar opened.") }
+                    BookingCategoryChips(
+                        selected = managementBookingCategory,
+                        grouped = managementBookingsByCategory,
+                        onSelected = {
+                            managementBookingCategory = it
+                            revealedHistoryBookingId = null
+                        },
+                        management = true
+                    )
                 }
-                items(bookings.filter { it.status == "Approved" }) { booking ->
-                    CondoCard(
-                        modifier = Modifier.clickable { bookingDetails = booking }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(booking.facility, style = MaterialTheme.typography.labelLarge)
-                                Text(
-                                    "${booking.unit} · ${booking.time}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusPill("Approved", PillTone.BLUE)
-                        }
+                items(selectedManagementBookings, key = { it.id }) { booking ->
+                    val content: @Composable () -> Unit = {
+                        ManagementBookingCard(
+                            booking = booking,
+                            category = managementBookingCategory,
+                            onClick = {
+                                if (revealedHistoryBookingId == booking.id) {
+                                    revealedHistoryBookingId = null
+                                } else {
+                                    bookingDetails = booking
+                                }
+                            },
+                            onApprove = { bookingDecision = BookingDecision(booking, "Approved") },
+                            onReject = { bookingDecision = BookingDecision(booking, "Rejected") }
+                        )
                     }
+                    if (managementBookingCategory == BookingListCategory.HISTORY) {
+                        SwipeableBookingHistoryRow(
+                            bookingId = booking.id,
+                            revealed = revealedHistoryBookingId == booking.id,
+                            onReveal = { revealedHistoryBookingId = booking.id },
+                            onClose = {
+                                if (revealedHistoryBookingId == booking.id) {
+                                    revealedHistoryBookingId = null
+                                }
+                            },
+                            onDelete = { historyBookingToDelete = booking },
+                            content = content
+                        )
+                    } else {
+                        content()
+                    }
+                }
+                if (selectedManagementBookings.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            "No ${bookingCategoryLabel(managementBookingCategory, true).lowercase()} bookings",
+                            bookingCategoryEmptyMessage(managementBookingCategory, isManagement = true)
+                        )
+                    }
+                }
                 }
             }
+            }
+        }
+        if (role == UserRole.RESIDENT && residentTab == ResidentBookingTab.BOOK) {
+            PrimaryActionButton(
+                text = "Book a facility",
+                enabled = !loading && availableFacilities.isNotEmpty(),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                openBooking(availableFacilities.firstOrNull()?.name ?: "")
             }
         }
     }
@@ -501,6 +626,67 @@ fun BookingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { bookingToDelete = null }) { Text("Cancel") }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+    historyBookingToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { historyBookingToDelete = null },
+            title = { Text("Remove from history?") },
+            text = {
+                Text(
+                    "${target.facility}\n${target.time}\n\n" +
+                            "This only removes the record from your own booking history."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDismissBookingHistory(target)
+                        revealedHistoryBookingId = null
+                        historyBookingToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { historyBookingToDelete = null }) {
+                    Text("Cancel")
+                }
+            },
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+    if (showClearBookingHistory) {
+        AlertDialog(
+            onDismissRequest = { showClearBookingHistory = false },
+            title = { Text("Clear booking history?") },
+            text = {
+                Text("All completed, rejected and cancelled records will be hidden from your account only.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearBookingHistory(activeHistoryBookings)
+                        revealedHistoryBookingId = null
+                        showClearBookingHistory = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Clear history")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearBookingHistory = false }) {
+                    Text("Cancel")
+                }
             },
             shape = RoundedCornerShape(24.dp)
         )
@@ -589,6 +775,320 @@ private data class BookingDecision(
     val booking: FacilityBooking,
     val status: String
 )
+
+@Composable
+private fun BookingDateSummaryCard(
+    selectedDate: Int,
+    today: Int,
+    calendarOpen: Boolean,
+    onToggleCalendar: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        ),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (selectedDate == today) "Today" else "Selected date",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    dayLabel(selectedDate),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            TextButton(onClick = onToggleCalendar) {
+                Text(if (calendarOpen) "Close calendar" else "Change date")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingAvailabilitySummary(
+    facilityCount: Int,
+    availableCount: Int,
+    blockedFacilities: List<Facility>
+) {
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        shadowElevation = 1.dp
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(accentContainer(primaryAccent), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Glyph(
+                        GlyphType.CALENDAR,
+                        accentContent(primaryAccent),
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (facilityCount == 0) {
+                            "No facilities configured"
+                        } else {
+                            "$availableCount of $facilityCount ${if (facilityCount == 1) "facility" else "facilities"} available"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (blockedFacilities.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = accentContainer(Coral),
+                    contentColor = accentContent(Coral),
+                    border = BorderStroke(1.dp, accentBorder(Coral))
+                ) {
+                    val names = blockedFacilities
+                        .take(2)
+                        .joinToString { it.name }
+                    Text(
+                        "Maintenance notice: $names ${if (blockedFacilities.size == 1) "is" else "are"} unavailable.",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookingCategoryChips(
+    selected: BookingListCategory,
+    grouped: Map<BookingListCategory, List<FacilityBooking>>,
+    onSelected: (BookingListCategory) -> Unit,
+    management: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BookingListCategory.entries.forEach { category ->
+            FilterChip(
+                selected = selected == category,
+                onClick = { onSelected(category) },
+                label = {
+                    Text(
+                        "${bookingCategoryLabel(category, management)} " +
+                                "(${grouped[category].orEmpty().size})"
+                    )
+                }
+            )
+        }
+    }
+}
+
+private fun bookingCategoryLabel(
+    category: BookingListCategory,
+    management: Boolean
+): String = when {
+    category == BookingListCategory.PENDING && management -> "Needs review"
+    else -> category.label
+}
+
+private fun bookingCategoryEmptyMessage(
+    category: BookingListCategory,
+    isManagement: Boolean
+): String = when (category) {
+    BookingListCategory.PENDING -> if (isManagement) {
+        "No resident booking requests are waiting for review."
+    } else {
+        "You have no booking requests waiting for approval."
+    }
+    BookingListCategory.UPCOMING -> "Approved future bookings will appear here."
+    BookingListCategory.HISTORY -> "Completed, rejected and cancelled bookings will appear here."
+}
+
+@Composable
+private fun ResidentBookingCard(
+    booking: FacilityBooking,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val today = todayDate()
+    CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(booking.facility, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    booking.time,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            StatusPill(booking.status, statusTone(booking.status))
+        }
+        if (booking.status.equals("Pending", ignoreCase = true) && booking.id.isNotBlank()) {
+            TextButton(
+                onClick = onDelete,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Delete request")
+            }
+        } else if (
+            booking.status.equals("Approved", ignoreCase = true) &&
+            booking.date >= today
+        ) {
+            TextButton(
+                onClick = onCancel,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Cancel booking")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManagementBookingCard(
+    booking: FacilityBooking,
+    category: BookingListCategory,
+    onClick: () -> Unit,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(booking.facility, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${booking.unit} · ${booking.time}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            StatusPill(booking.status, statusTone(booking.status))
+        }
+        if (category == BookingListCategory.PENDING) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onApprove) {
+                    Text("Approve")
+                }
+                TextButton(
+                    onClick = onReject,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Reject")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeableBookingHistoryRow(
+    bookingId: String,
+    revealed: Boolean,
+    onReveal: () -> Unit,
+    onClose: () -> Unit,
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(shape)
+            .pointerInput(bookingId, revealed, thresholdPx) {
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                    },
+                    onDragEnd = {
+                        if (!revealed && totalDrag <= -thresholdPx) {
+                            onReveal()
+                        } else if (revealed && totalDrag >= thresholdPx * 0.45f) {
+                            onClose()
+                        }
+                    },
+                    onDragCancel = { totalDrag = 0f }
+                )
+            }
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            content()
+        }
+        if (revealed) {
+            Surface(
+                modifier = Modifier
+                    .width(88.dp)
+                    .fillMaxHeight()
+                    .clickable {
+                        onClose()
+                        onDelete()
+                    },
+                shape = RectangleShape,
+                color = MaterialTheme.colorScheme.error
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Glyph(
+                        GlyphType.DELETE,
+                        MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Delete",
+                        color = MaterialTheme.colorScheme.onError,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun BookingDetailsDialog(

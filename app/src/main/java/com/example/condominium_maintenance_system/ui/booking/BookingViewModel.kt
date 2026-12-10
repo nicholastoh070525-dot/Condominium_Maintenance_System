@@ -32,14 +32,25 @@ class BookingViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(BookingUiState())
     val state: StateFlow<BookingUiState> = _state.asStateFlow()
+    private var currentUserId: String? = null
 
-    fun load() {
+    fun load(userId: String? = currentUserId) {
         if (!SupabaseProvider.isConfigured) return
+        if (!userId.isNullOrBlank()) {
+            currentUserId = userId
+        }
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatching {
+                val dismissedIds = currentUserId
+                    ?.let { userId ->
+                        runCatching {
+                            repository.getDismissedBookingHistoryIds(userId)
+                        }.getOrDefault(emptySet())
+                    }
+                    .orEmpty()
                 Triple(
-                    repository.getAll(),
+                    repository.getAll().filterNot { it.id in dismissedIds },
                     repository.getFacilities(),
                     repository.getFacilityBlocks()
                 )
@@ -169,6 +180,68 @@ class BookingViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun dismissBookingHistory(
+        booking: FacilityBooking,
+        userId: String,
+        onDismissed: () -> Unit = {}
+    ) {
+        val previous = _state.value.bookings
+        _state.update {
+            it.copy(
+                bookings = it.bookings.filterNot { bookingItem -> bookingItem.id == booking.id },
+                error = null,
+                message = null
+            )
+        }
+        viewModelScope.launch {
+            runCatching {
+                repository.dismissBookingHistory(booking.id, userId)
+            }.onSuccess {
+                _state.update { it.copy(message = "Booking removed from your history.") }
+                onDismissed()
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        bookings = previous,
+                        error = error.userMessage("Unable to remove booking history.")
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearBookingHistory(
+        bookings: List<FacilityBooking>,
+        userId: String
+    ) {
+        if (bookings.isEmpty()) return
+        val previous = _state.value.bookings
+        val bookingIds = bookings.mapTo(mutableSetOf()) { it.id }
+        _state.update {
+            it.copy(
+                bookings = it.bookings.filterNot { booking -> booking.id in bookingIds },
+                error = null,
+                message = null
+            )
+        }
+        viewModelScope.launch {
+            runCatching {
+                bookings.forEach { booking ->
+                    repository.dismissBookingHistory(booking.id, userId)
+                }
+            }.onSuccess {
+                _state.update { it.copy(message = "Booking history cleared.") }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        bookings = previous,
+                        error = error.userMessage("Unable to clear booking history.")
+                    )
+                }
+            }
         }
     }
 

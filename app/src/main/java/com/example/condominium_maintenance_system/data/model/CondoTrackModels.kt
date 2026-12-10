@@ -159,6 +159,18 @@ data class FacilityBooking(
         get() = "${dayLabel(date)} · $slot"
 }
 
+enum class BookingListCategory(val label: String) {
+    PENDING("Pending"),
+    UPCOMING("Upcoming"),
+    HISTORY("History")
+}
+
+fun FacilityBooking.listCategory(today: Int): BookingListCategory = when {
+    status.equals("Pending", ignoreCase = true) -> BookingListCategory.PENDING
+    status.equals("Approved", ignoreCase = true) && date >= today -> BookingListCategory.UPCOMING
+    else -> BookingListCategory.HISTORY
+}
+
 data class Facility(
     val name: String,
     val symbol: String,
@@ -195,9 +207,15 @@ data class LostFoundItem(
     val createdAt: String = "",
     val comments: List<LostFoundComment> = emptyList()
 ) {
-    fun isResolved(): Boolean =
+    fun normalizedStatus(): String = when {
         status.equals("Claimed", ignoreCase = true) ||
-            status.equals("Returned", ignoreCase = true)
+            status.equals("Returned", ignoreCase = true) -> "CLAIMED"
+        else -> "UNCLAIMED"
+    }
+
+    fun isResolved(): Boolean = normalizedStatus() == "CLAIMED"
+
+    fun statusLabel(): String = normalizedStatus()
 
     fun canDelete(profile: UserProfile): Boolean =
         authorId == profile.id || profile.role == UserRole.MANAGEMENT
@@ -208,8 +226,7 @@ data class LostFoundItem(
                 (profile.role == UserRole.MANAGEMENT && kind == "Found")
             )
 
-    fun resolvedStatus(): String =
-        if (kind == "Found") "Returned" else "Claimed"
+    fun resolvedStatus(): String = "CLAIMED"
 }
 
 data class LostFoundComment(
