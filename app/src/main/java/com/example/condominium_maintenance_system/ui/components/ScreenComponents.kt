@@ -42,7 +42,7 @@ fun ScreenHeader(
             color = MaterialTheme.colorScheme.surface,
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+                condoCardBorderColor(strong = true)
             )
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -61,7 +61,7 @@ fun ScreenHeader(
                 color = MaterialTheme.colorScheme.surface,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+                    condoCardBorderColor(strong = true)
                 )
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -90,7 +90,7 @@ internal fun WeekStrip() {
                 color = if (index == 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 border = if (index == 3) null else androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                    condoCardBorderColor()
                 )
             ) {
                 Column(

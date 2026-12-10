@@ -66,6 +66,7 @@ import com.example.condominium_maintenance_system.ui.theme.BlueDeep
 import com.example.condominium_maintenance_system.ui.theme.Gold
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import com.example.condominium_maintenance_system.ui.theme.accentContent
+import com.example.condominium_maintenance_system.ui.theme.condoCardBorderColor
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -272,7 +273,7 @@ fun AnnouncementCard(
             if (pinned) {
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
             } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                condoCardBorderColor()
             }
         )
     ) {

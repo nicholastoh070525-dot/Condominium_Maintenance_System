@@ -2,6 +2,8 @@ package com.example.condominium_maintenance_system.ui.useraccess.menu
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
+import com.example.condominium_maintenance_system.data.model.ManagementAuditRules
+import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.FacilityBooking
 import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
 import com.example.condominium_maintenance_system.data.model.ManagementBill
@@ -173,6 +177,9 @@ fun PendingActionsScreen(
     }
     val total = pendingVisitors.size + pendingBookings.size + pendingMaintenance.size
     var bookingDecision by remember { mutableStateOf<Pair<FacilityBooking, String>?>(null) }
+    var selectedVisitor by remember { mutableStateOf<VisitorRequest?>(null) }
+    var selectedBooking by remember { mutableStateOf<FacilityBooking?>(null) }
+    var selectedMaintenance by remember { mutableStateOf<MaintenanceRequest?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Pending", onBack = onBack)
@@ -206,6 +213,7 @@ fun PendingActionsScreen(
                     PendingVisitorRow(
                         visitor = visitor,
                         processing = visitorProcessingId == visitor.id,
+                        onOpen = { selectedVisitor = visitor },
                         onApprove = { onVisitorDecision(visitor, "APPROVED") },
                         onReject = { onVisitorDecision(visitor, "REJECTED") }
                     )
@@ -217,6 +225,7 @@ fun PendingActionsScreen(
                     PendingBookingRow(
                         booking = booking,
                         processing = bookingProcessingId == booking.id,
+                        onOpen = { selectedBooking = booking },
                         onApprove = { bookingDecision = booking to "Approved" },
                         onReject = { bookingDecision = booking to "Rejected" }
                     )
@@ -228,6 +237,7 @@ fun PendingActionsScreen(
                     PendingMaintenanceRow(
                         request = request,
                         processing = maintenanceProcessingId == request.id,
+                        onOpen = { selectedMaintenance = request },
                         onReview = { onReviewMaintenance(request) }
                     )
                 }
@@ -273,6 +283,48 @@ fun PendingActionsScreen(
             shape = RoundedCornerShape(24.dp)
         )
     }
+
+    selectedVisitor?.let { visitor ->
+        VisitorManagementDetailDialog(
+            visitor = visitor,
+            processing = visitorProcessingId == visitor.id,
+            onDismiss = { selectedVisitor = null },
+            onApprove = {
+                selectedVisitor = null
+                onVisitorDecision(visitor, "APPROVED")
+            },
+            onReject = {
+                selectedVisitor = null
+                onVisitorDecision(visitor, "REJECTED")
+            }
+        )
+    }
+    selectedBooking?.let { booking ->
+        BookingManagementDetailDialog(
+            booking = booking,
+            processing = bookingProcessingId == booking.id,
+            onDismiss = { selectedBooking = null },
+            onApprove = {
+                selectedBooking = null
+                bookingDecision = booking to "Approved"
+            },
+            onReject = {
+                selectedBooking = null
+                bookingDecision = booking to "Rejected"
+            }
+        )
+    }
+    selectedMaintenance?.let { request ->
+        MaintenanceManagementDetailDialog(
+            request = request,
+            processing = maintenanceProcessingId == request.id,
+            onDismiss = { selectedMaintenance = null },
+            onReview = {
+                selectedMaintenance = null
+                onReviewMaintenance(request)
+            }
+        )
+    }
 }
 
 @Composable
@@ -294,6 +346,10 @@ fun ApprovedOutcomesScreen(
     }
     val paidBills = bills.filter { it.status.equals("PAID", true) }
     val total = completedVisitors.size + approvedBookings.size + completedMaintenance.size + paidBills.size
+    var selectedVisitor by remember { mutableStateOf<VisitorRequest?>(null) }
+    var selectedBooking by remember { mutableStateOf<FacilityBooking?>(null) }
+    var selectedMaintenance by remember { mutableStateOf<MaintenanceRequest?>(null) }
+    var selectedBill by remember { mutableStateOf<ManagementBill?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = "Approved", onBack = onBack)
@@ -328,7 +384,8 @@ fun ApprovedOutcomesScreen(
                         title = visitor.name,
                         detail = "${visitor.unitCode} · ${visitor.vehicleColor} · ${visitor.visitorTimeLabel()}",
                         value = if (visitor.status == "COMPLETE") "Completed" else "Approved",
-                        highlight = true
+                        highlight = true,
+                        onClick = { selectedVisitor = visitor }
                     )
                 }
             }
@@ -339,7 +396,8 @@ fun ApprovedOutcomesScreen(
                         title = booking.facility,
                         detail = "${booking.unit} · ${booking.time}",
                         value = "Approved",
-                        highlight = true
+                        highlight = true,
+                        onClick = { selectedBooking = booking }
                     )
                 }
             }
@@ -350,7 +408,8 @@ fun ApprovedOutcomesScreen(
                         title = request.title,
                         detail = "${request.unitCode} · ${request.technicianName.orEmpty()}",
                         value = "Completed",
-                        highlight = true
+                        highlight = true,
+                        onClick = { selectedMaintenance = request }
                     )
                 }
             }
@@ -361,12 +420,41 @@ fun ApprovedOutcomesScreen(
                         title = bill.unitCode,
                         detail = bill.residentName.ifBlank { "Resident not linked" },
                         value = money(bill.amount),
-                        highlight = false
+                        highlight = false,
+                        onClick = { selectedBill = bill }
                     )
                 }
             }
             }
         }
+    }
+
+    selectedVisitor?.let { visitor ->
+        VisitorManagementDetailDialog(
+            visitor = visitor,
+            showAudit = true,
+            onDismiss = { selectedVisitor = null }
+        )
+    }
+    selectedBooking?.let { booking ->
+        BookingManagementDetailDialog(
+            booking = booking,
+            showAudit = true,
+            onDismiss = { selectedBooking = null }
+        )
+    }
+    selectedMaintenance?.let { request ->
+        MaintenanceManagementDetailDialog(
+            request = request,
+            showAudit = true,
+            onDismiss = { selectedMaintenance = null }
+        )
+    }
+    selectedBill?.let { bill ->
+        BillManagementDetailDialog(
+            bill = bill,
+            onDismiss = { selectedBill = null }
+        )
     }
 }
 
@@ -455,10 +543,11 @@ private fun UserDetailLine(label: String, value: String) {
 private fun PendingVisitorRow(
     visitor: VisitorRequest,
     processing: Boolean,
+    onOpen: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit
 ) {
-    CondoCard {
+    CondoCard(modifier = Modifier.clickable(onClick = onOpen)) {
         Text(visitor.name, style = MaterialTheme.typography.labelLarge)
         Text(
             "${visitor.unitCode} · ${visitor.vehicleColor} · ${visitor.visitorTimeLabel()} · ${visitor.plate}",
@@ -476,10 +565,11 @@ private fun PendingVisitorRow(
 private fun PendingBookingRow(
     booking: FacilityBooking,
     processing: Boolean,
+    onOpen: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit
 ) {
-    CondoCard {
+    CondoCard(modifier = Modifier.clickable(onClick = onOpen)) {
         Text(booking.facility, style = MaterialTheme.typography.labelLarge)
         Text(
             "Unit ${booking.unit} · ${booking.time}",
@@ -499,9 +589,10 @@ private fun PendingBookingRow(
 private fun PendingMaintenanceRow(
     request: MaintenanceRequest,
     processing: Boolean,
+    onOpen: () -> Unit,
     onReview: () -> Unit
 ) {
-    CondoCard {
+    CondoCard(modifier = Modifier.clickable(onClick = onOpen)) {
         Text(request.title, style = MaterialTheme.typography.labelLarge)
         Text(
             "${request.unitCode} · ${request.category} · ${request.urgency}",
@@ -521,9 +612,10 @@ private fun OutcomeRow(
     title: String,
     detail: String,
     value: String,
-    highlight: Boolean
+    highlight: Boolean,
+    onClick: () -> Unit
 ) {
-    CondoCard {
+    CondoCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -550,6 +642,246 @@ private fun OutcomeRow(
         }
     }
 }
+
+@Composable
+private fun VisitorManagementDetailDialog(
+    visitor: VisitorRequest,
+    showAudit: Boolean = false,
+    processing: Boolean = false,
+    onDismiss: () -> Unit,
+    onApprove: (() -> Unit)? = null,
+    onReject: (() -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(visitor.name) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                ManagementDetailLine("Unit", visitor.unitCode)
+                ManagementDetailLine("Resident", visitor.residentName)
+                ManagementDetailLine("Vehicle", visitor.vehicleColor)
+                ManagementDetailLine("Number plate", visitor.plate)
+                ManagementDetailLine("Visit time", visitor.visitorTimeLabel())
+                ManagementDetailLine("Status", statusLabel(visitor.status))
+                if (visitor.note.isNotBlank()) {
+                    ManagementDetailLine("Note", visitor.note)
+                }
+                if (showAudit) {
+                    ManagementDetailLine(
+                        "Approval",
+                        ManagementAuditRules.reviewedByText(visitor.reviewedByName)
+                    )
+                    ManagementDetailLine(
+                        "Reviewed at",
+                        MaintenanceRules.formatTimestamp(
+                            visitor.reviewedAt ?: visitor.approvedAt,
+                            fallback = "Not recorded"
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (onApprove != null && onReject != null) {
+                Row {
+                    TextButton(onClick = onReject, enabled = !processing) {
+                        Text("Reject")
+                    }
+                    TextButton(onClick = onApprove, enabled = !processing) {
+                        Text("Approve")
+                    }
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        dismissButton = if (onApprove != null) {
+            { TextButton(onClick = onDismiss, enabled = !processing) { Text("Close") } }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun BookingManagementDetailDialog(
+    booking: FacilityBooking,
+    showAudit: Boolean = false,
+    processing: Boolean = false,
+    onDismiss: () -> Unit,
+    onApprove: (() -> Unit)? = null,
+    onReject: (() -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(booking.facility) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                ManagementDetailLine("Unit", booking.unit)
+                ManagementDetailLine("Resident", booking.residentName)
+                ManagementDetailLine("Booking", booking.time)
+                ManagementDetailLine("Status", statusLabel(booking.status))
+                if (showAudit) {
+                    ManagementDetailLine(
+                        "Approval",
+                        ManagementAuditRules.reviewedByText(booking.reviewedByName)
+                    )
+                    ManagementDetailLine(
+                        "Reviewed at",
+                        MaintenanceRules.formatTimestamp(
+                            booking.reviewedAt,
+                            fallback = "Not recorded"
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (onApprove != null && onReject != null) {
+                Row {
+                    TextButton(onClick = onReject, enabled = !processing) {
+                        Text("Reject")
+                    }
+                    TextButton(onClick = onApprove, enabled = !processing) {
+                        Text("Approve")
+                    }
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        dismissButton = if (onApprove != null) {
+            { TextButton(onClick = onDismiss, enabled = !processing) { Text("Close") } }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun MaintenanceManagementDetailDialog(
+    request: MaintenanceRequest,
+    showAudit: Boolean = false,
+    processing: Boolean = false,
+    onDismiss: () -> Unit,
+    onReview: (() -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(request.title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                ManagementDetailLine("Unit", request.unitCode)
+                ManagementDetailLine("Resident", request.residentName)
+                ManagementDetailLine("Category", request.category)
+                ManagementDetailLine("Urgency", request.urgency)
+                ManagementDetailLine("Status", statusLabel(request.status))
+                ManagementDetailLine("Description", request.description)
+                ManagementDetailLine(
+                    "Technician",
+                    request.technicianName.orEmpty().ifBlank { "Not assigned" }
+                )
+                ManagementDetailLine(
+                    "Scheduled",
+                    MaintenanceRules.formatTimestamp(request.scheduledAt)
+                )
+                if (!request.report.isNullOrBlank()) {
+                    ManagementDetailLine("Report", request.report)
+                }
+                if (showAudit) {
+                    ManagementDetailLine(
+                        "Completion",
+                        ManagementAuditRules.completedByText(request.completedByName)
+                    )
+                    ManagementDetailLine(
+                        "Completed at",
+                        MaintenanceRules.formatTimestamp(
+                            request.completedAt ?: request.updatedAt,
+                            fallback = "Not recorded"
+                        )
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (onReview != null) {
+                TextButton(onClick = onReview, enabled = !processing) {
+                    Text(if (processing) "Loading…" else "Review work")
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        dismissButton = if (onReview != null) {
+            { TextButton(onClick = onDismiss, enabled = !processing) { Text("Close") } }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun BillManagementDetailDialog(
+    bill: ManagementBill,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${bill.unitCode} bill") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                ManagementDetailLine("Resident", bill.residentName.ifBlank { "Not linked" })
+                ManagementDetailLine("Billing month", BillingRules.monthLabel(bill.billingMonth))
+                ManagementDetailLine("Amount", money(bill.amount))
+                ManagementDetailLine("Due date", bill.dueDate)
+                ManagementDetailLine("Status", statusLabel(bill.status))
+                ManagementDetailLine(
+                    "Paid at",
+                    MaintenanceRules.formatTimestamp(bill.paidAt, fallback = "Not recorded")
+                )
+                ManagementDetailLine("Paid by", "Resident")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Composable
+private fun ManagementDetailLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value.ifBlank { "—" },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+private fun statusLabel(value: String): String =
+    value.trim()
+        .replace('_', ' ')
+        .lowercase()
+        .replaceFirstChar { it.uppercase() }
 
 private fun VisitorRequest.visitorTimeLabel(): String =
     visitTime.replace("T", " ").take(16)

@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 private val LightColors = lightColorScheme(
     primary = BluePrimary,
@@ -87,4 +88,14 @@ fun Condominium_Maintenance_SystemTheme(
         typography = CondoTypography,
         content = content
     )
+}
+
+@Composable
+fun condoCardBorderColor(strong: Boolean = false): Color {
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    return when {
+        !isLightTheme -> MaterialTheme.colorScheme.outline
+        strong -> CardOutlineStrong
+        else -> CardOutline
+    }
 }

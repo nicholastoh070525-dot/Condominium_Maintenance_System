@@ -60,9 +60,21 @@ class BookingRepository {
         )
     }
 
-    suspend fun updateStatus(bookingId: String, status: String) {
+    suspend fun updateStatus(
+        bookingId: String,
+        status: String,
+        reviewerId: String? = null,
+        reviewerName: String? = null
+    ) {
         client.from(TABLE).update(
-            { set("status", status) }
+            {
+                set("status", status)
+                if (reviewerId != null && !reviewerName.isNullOrBlank()) {
+                    set("reviewed_by_id", reviewerId)
+                    set("reviewed_by_name", reviewerName.trim())
+                    set("reviewed_at", isoTimestamp())
+                }
+            }
         ) {
             filter { eq("id", bookingId) }
         }
@@ -74,6 +86,11 @@ class BookingRepository {
             ?: error("Booking not found.")
         check(updated.status == status) { "Booking could not be updated." }
     }
+
+    private fun isoTimestamp(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date())
 
     suspend fun deletePendingBooking(bookingId: String, residentId: String) {
         client.from(TABLE).delete {
@@ -161,6 +178,9 @@ class BookingRepository {
         residentId = residentId,
         residentName = residentName,
         startMinute = startMinute,
-        endMinute = endMinute
+        endMinute = endMinute,
+        reviewedById = reviewedById,
+        reviewedByName = reviewedByName,
+        reviewedAt = reviewedAt
     )
 }

@@ -111,12 +111,20 @@ class MaintenanceViewModel(
         request: MaintenanceRequest,
         update: MaintenanceRequestUpdate,
         resolver: ContentResolver,
+        actorId: String? = null,
+        actorName: String? = null,
         onUpdated: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = request.id, error = null, message = null) }
             runCatching {
-                repository.updateRequest(request.id, update, resolver)
+                repository.updateRequest(
+                    requestId = request.id,
+                    update = update,
+                    resolver = resolver,
+                    actorId = actorId,
+                    actorName = actorName
+                )
                 loadData()
             }
                 .onSuccess { (requests, tasks) ->

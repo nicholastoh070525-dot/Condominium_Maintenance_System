@@ -72,12 +72,18 @@ class VisitorViewModel(
         status: String,
         role: UserRole,
         userId: String,
+        reviewerName: String? = null,
         onReviewed: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _state.update { it.copy(processingId = request.id, error = null) }
             runCatching {
-                repository.reviewRequest(request.id, status)
+                repository.reviewRequest(
+                    requestId = request.id,
+                    status = status,
+                    reviewerId = userId.takeIf { role == UserRole.MANAGEMENT },
+                    reviewerName = reviewerName.takeIf { role == UserRole.MANAGEMENT }
+                )
                 if (role == UserRole.MANAGEMENT) repository.getAllRequests()
                 else repository.getMyRequests(userId)
             }

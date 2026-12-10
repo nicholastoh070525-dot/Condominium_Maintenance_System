@@ -56,6 +56,7 @@ import com.example.condominium_maintenance_system.ui.components.SectionTitle
 import com.example.condominium_maintenance_system.ui.components.ScreenHeader
 import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Success
+import com.example.condominium_maintenance_system.ui.theme.condoCardBorderColor
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -100,7 +101,7 @@ fun ManagementBillingScreen(
                         modifier = Modifier.clickable(onClick = onPreviousMonth),
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .5f))
+                        border = BorderStroke(1.dp, condoCardBorderColor(strong = true))
                     ) {
                         Text("‹", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
                     }
@@ -109,7 +110,7 @@ fun ManagementBillingScreen(
                         modifier = Modifier.clickable(onClick = onNextMonth),
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .5f))
+                        border = BorderStroke(1.dp, condoCardBorderColor(strong = true))
                     ) {
                         Text("›", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
                     }
@@ -393,7 +394,7 @@ fun CreateBillsScreen(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = .5f)
+                        condoCardBorderColor()
                     )
                 ) {
                     Row(

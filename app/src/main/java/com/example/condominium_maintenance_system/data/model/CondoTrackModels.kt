@@ -32,7 +32,10 @@ data class VisitorRequest(
     val approvedAt: String? = null,
     val completedAt: String? = null,
     val updatedAt: String? = null,
-    val passReference: String? = null
+    val passReference: String? = null,
+    val reviewedById: String? = null,
+    val reviewedByName: String? = null,
+    val reviewedAt: String? = null
 )
 
 data class MaintenanceRequest(
@@ -50,7 +53,10 @@ data class MaintenanceRequest(
     val scheduledAt: String? = null,
     val report: String? = null,
     val createdAt: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    val completedById: String? = null,
+    val completedByName: String? = null,
+    val completedAt: String? = null
 ) {
     val reference: String
         get() = if (id.isBlank()) "MNT-NEW" else "MNT-${id.take(8).uppercase()}"
@@ -144,7 +150,10 @@ data class FacilityBooking(
     val residentId: String = "",
     val residentName: String = "",
     val startMinute: Int = 0,
-    val endMinute: Int = 0
+    val endMinute: Int = 0,
+    val reviewedById: String? = null,
+    val reviewedByName: String? = null,
+    val reviewedAt: String? = null
 ) {
     val time: String
         get() = "${dayLabel(date)} · $slot"

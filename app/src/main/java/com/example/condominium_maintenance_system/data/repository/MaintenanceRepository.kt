@@ -98,7 +98,9 @@ class MaintenanceRepository {
     suspend fun updateRequest(
         requestId: String,
         update: MaintenanceRequestUpdate,
-        resolver: ContentResolver
+        resolver: ContentResolver,
+        actorId: String? = null,
+        actorName: String? = null
     ) {
         require(update.status in MaintenanceRules.requestStatuses) {
             "Choose a valid maintenance status."
@@ -158,6 +160,9 @@ class MaintenanceRepository {
                 }
                 if (nextStatus == "COMPLETED") {
                     set("report", update.report?.trim())
+                    set("completed_by_id", actorId)
+                    set("completed_by_name", actorName?.trim())
+                    set("completed_at", nowTimestamp())
                     if (mergedPhotoUrls != null) {
                         set("photo_urls", mergedPhotoUrls)
                     }
@@ -434,7 +439,10 @@ class MaintenanceRepository {
         scheduledAt = scheduledAt,
         report = report,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        completedById = completedById,
+        completedByName = completedByName,
+        completedAt = completedAt
     )
 
     private fun MaintenanceTaskRow.toDomain() = MaintenanceTask(

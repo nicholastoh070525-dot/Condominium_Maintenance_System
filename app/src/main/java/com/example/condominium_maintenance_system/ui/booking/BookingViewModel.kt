@@ -104,12 +104,19 @@ class BookingViewModel(
     fun updateStatus(
         booking: FacilityBooking,
         status: String,
+        reviewerId: String? = null,
+        reviewerName: String? = null,
         onUpdated: () -> Unit = {}
     ) {
         viewModelScope.launch {
             _state.update { it.copy(error = null, processingId = booking.id) }
             runCatching {
-                repository.updateStatus(booking.id, status)
+                repository.updateStatus(
+                    bookingId = booking.id,
+                    status = status,
+                    reviewerId = reviewerId,
+                    reviewerName = reviewerName
+                )
                 repository.getAll()
             }
                 .onSuccess { list ->

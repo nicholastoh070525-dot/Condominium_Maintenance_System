@@ -70,6 +70,19 @@
 | Sign-in validation focused tests | Blank email/password show specific messages and valid input passes | Auth validation tests pass | Passed |
 | Final full test after sign-in validation | All unit tests pass | 121 tests, 0 failures, 0 errors | Passed |
 | Final debug build after sign-in validation | APK builds successfully | Build successful | Passed |
+| Drawer focused tests | Resident Visitor Parking and management Visitor Approvals use correct destinations | Drawer rules pass | Passed |
+| Light/dark outline implementation | Theme-aware token compiles and shared surfaces use stronger light borders | Build successful | Passed |
+| Final full unit suite | All tests pass | 124 tests, 0 failures, 0 errors | Passed |
+| Final debug build | APK builds successfully | Build successful | Passed |
+| Emulator screenshot review | Light and dark screenshots captured | No connected emulator | Not available |
+| Management audit focused tests | Reviewer/completer labels and historical fallback pass | Build successful | Passed |
+| Final management detail test suite | All unit tests pass | 127 tests, 0 failures, 0 errors | Passed |
+| Final management detail debug build | APK builds successfully | Build successful | Passed |
+| Supabase CLI availability | Apply audit migration locally | CLI not installed | Manual deployment required |
+| Realtime focused test | Shared realtime table plan is complete | Test passes | Passed |
+| Final realtime full test suite | All unit tests pass | 128 tests, 0 failures, 0 errors | Passed |
+| Final realtime debug build | APK builds successfully | Build successful | Passed |
+| Realtime migration deployment | Enable publication and replica identity | Migration created; manual Supabase deployment required | Pending deployment |
 
 ### Errors
 | Error | Resolution |

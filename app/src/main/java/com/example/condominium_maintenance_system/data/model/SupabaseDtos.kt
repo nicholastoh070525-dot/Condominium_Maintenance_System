@@ -41,7 +41,10 @@ data class VisitorRow(
     @SerialName("completed_at") val completedAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("resident_name") val residentName: String = "",
-    @SerialName("unit_code") val unitCode: String = ""
+    @SerialName("unit_code") val unitCode: String = "",
+    @SerialName("reviewed_by_id") val reviewedById: String? = null,
+    @SerialName("reviewed_by_name") val reviewedByName: String? = null,
+    @SerialName("reviewed_at") val reviewedAt: String? = null
 )
 
 @Serializable
@@ -118,7 +121,10 @@ data class FacilityBookingRow(
     val slot: String,
     val status: String,
     @SerialName("start_minute") val startMinute: Int = 0,
-    @SerialName("end_minute") val endMinute: Int = 0
+    @SerialName("end_minute") val endMinute: Int = 0,
+    @SerialName("reviewed_by_id") val reviewedById: String? = null,
+    @SerialName("reviewed_by_name") val reviewedByName: String? = null,
+    @SerialName("reviewed_at") val reviewedAt: String? = null
 )
 
 @Serializable
@@ -163,7 +169,10 @@ data class MaintenanceRequestRow(
     @SerialName("scheduled_at") val scheduledAt: String? = null,
     val report: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
-    @SerialName("updated_at") val updatedAt: String? = null
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("completed_by_id") val completedById: String? = null,
+    @SerialName("completed_by_name") val completedByName: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null
 )
 
 @Serializable

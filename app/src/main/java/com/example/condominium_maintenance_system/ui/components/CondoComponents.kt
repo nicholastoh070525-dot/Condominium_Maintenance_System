@@ -68,6 +68,7 @@ import com.example.condominium_maintenance_system.ui.theme.Purple
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import com.example.condominium_maintenance_system.ui.theme.accentContent
+import com.example.condominium_maintenance_system.ui.theme.condoCardBorderColor
 import com.example.condominium_maintenance_system.R
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
@@ -125,7 +126,8 @@ fun SlidingSegmentedControl(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, condoCardBorderColor())
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -155,7 +157,8 @@ fun SlidingSegmentedControl(
                     .height(44.dp),
                 shape = segmentShape,
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 1.dp
+                shadowElevation = 1.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, condoCardBorderColor())
             ) {}
 
             Row(
@@ -531,7 +534,7 @@ fun CondoCard(
         shadowElevation = 2.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+            condoCardBorderColor()
         )
     ) {
         Column(modifier = Modifier.padding(16.dp), content = content)
@@ -799,7 +802,7 @@ fun ModuleCard(
         shadowElevation = 2.dp,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.68f)
+            condoCardBorderColor()
         )
     ) {
         Column(modifier = Modifier.padding(15.dp)) {
@@ -898,7 +901,7 @@ fun MetricCard(
         color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         border = if (highlighted) null else androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+            condoCardBorderColor()
         )
     ) {
         Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)) {

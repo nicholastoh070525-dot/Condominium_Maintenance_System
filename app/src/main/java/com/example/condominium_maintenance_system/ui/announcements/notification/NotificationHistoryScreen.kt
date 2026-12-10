@@ -62,6 +62,7 @@ import com.example.condominium_maintenance_system.ui.theme.Purple
 import com.example.condominium_maintenance_system.ui.theme.Success
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
 import com.example.condominium_maintenance_system.ui.theme.accentContent
+import com.example.condominium_maintenance_system.ui.theme.condoCardBorderColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -241,7 +242,8 @@ private fun NotificationIntro(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, condoCardBorderColor())
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,6 +396,7 @@ private fun NotificationRowContent(
     Surface(
         modifier = modifier,
         shape = RectangleShape,
+        border = androidx.compose.foundation.BorderStroke(1.dp, condoCardBorderColor()),
         color = if (notification.isRead) {
             MaterialTheme.colorScheme.surface
         } else {

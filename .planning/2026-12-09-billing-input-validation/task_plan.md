@@ -1,10 +1,10 @@
 # Task Plan: Management Billing Input Validation
 
 ## Goal
-Every authenticated data page supports pull-to-refresh that reloads page data in place, including resident billing, without changing the current destination.
+Light-mode card surfaces have stronger borders without changing dark mode, and the home drawer has role-aware Visitor Parking navigation.
 
 ## Next Step
-None — always-enabled sign-in with blank-field feedback is verified.
+None — cross-device realtime refresh is implemented and verified in the build.
 
 ## Current Phase
 Phase 7
@@ -145,6 +145,60 @@ Phase 7
 - [x] Keep the Sign In button available
 - [x] Show specific empty-field feedback after pressing Sign In
 - [x] Run focused tests, full tests, and debug build
+- **Status:** complete
+
+### Phase 22: Light-Mode Card Outlines
+- [x] Add theme-aware card outline tokens
+- [x] Update shared card and control primitives
+- [x] Update home, notification, announcement, drawer, and billing surfaces
+- [x] Preserve dark-theme outline values
+- **Status:** complete
+
+### Phase 23: Drawer Visitor Navigation
+- [x] Add resident Visitor Parking entry
+- [x] Add management Visitor Approvals entry
+- [x] Correct the resident Home shortcut destination
+- [x] Run focused drawer rule tests
+- **Status:** complete
+
+### Phase 24: Verification
+- [x] Run full unit tests
+- [x] Build debug APK
+- [x] Inspect final diff and UI tokens
+- **Status:** complete
+
+### Phase 25: Management Detail Cards
+- [x] Add failing management audit-label tests
+- [x] Make Pending cards open actionable details
+- [x] Make Approved cards open read-only details
+- [x] Add paid-bill details
+- **Status:** complete
+
+### Phase 26: Reviewer And Completer Audit
+- [x] Add database audit fields
+- [x] Extend Android row and domain models
+- [x] Persist management reviewer/completer identity
+- [x] Display reviewer/completer name and timestamp
+- **Status:** complete
+
+### Phase 27: Final Verification
+- [x] Run focused audit tests
+- [x] Run full tests and debug build
+- [x] Review final diff and migration
+- **Status:** complete
+
+### Phase 28: Cross-Device Realtime Updates
+- [x] Add failing realtime table-plan test
+- [x] Install Supabase Realtime
+- [x] Add authenticated subscription coordinator
+- [x] Debounce database-change events into an in-place refresh
+- [x] Add publication and replica-identity migration
+- **Status:** complete
+
+### Phase 29: Realtime Verification
+- [x] Run focused realtime tests
+- [x] Run full tests and debug build
+- [x] Review migration and lifecycle cleanup
 - **Status:** complete
 
 ## Decisions Made

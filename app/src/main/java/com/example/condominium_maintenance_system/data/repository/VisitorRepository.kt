@@ -48,7 +48,12 @@ class VisitorRepository {
         )
     }
 
-    suspend fun reviewRequest(requestId: String, status: String) {
+    suspend fun reviewRequest(
+        requestId: String,
+        status: String,
+        reviewerId: String? = null,
+        reviewerName: String? = null
+    ) {
         require(status == "APPROVED" || status == "REJECTED")
         val now = isoTimestamp()
         val passReference = if (status == "APPROVED") createPassReference() else null
@@ -59,6 +64,9 @@ class VisitorRepository {
                 set("approved_at", if (status == "APPROVED") now else null)
                 set("pass_reference", passReference)
                 set("updated_at", now)
+                set("reviewed_by_id", reviewerId)
+                set("reviewed_by_name", reviewerName?.trim())
+                set("reviewed_at", now)
             }
         ) {
             filter {
@@ -125,6 +133,9 @@ class VisitorRepository {
         approvedAt = approvedAt,
         completedAt = completedAt,
         updatedAt = updatedAt,
-        passReference = passReference
+        passReference = passReference,
+        reviewedById = reviewedById,
+        reviewedByName = reviewedByName,
+        reviewedAt = reviewedAt
     )
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +46,7 @@ import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.BillingSelectionRules
 import com.example.condominium_maintenance_system.data.model.ManagementOverviewRules
 import com.example.condominium_maintenance_system.data.repository.NotificationRepository
+import com.example.condominium_maintenance_system.data.remote.RealtimeSyncRepository
 import com.example.condominium_maintenance_system.notifications.PushTokenSync
 import com.example.condominium_maintenance_system.ui.components.Glyph
 import com.example.condominium_maintenance_system.ui.components.GlyphType
@@ -308,6 +310,12 @@ private fun AuthenticatedCondoTrack(
             }
             UserRole.MANAGEMENT -> managementBillingViewModel.load()
         }
+    }
+
+    val realtimeSync = remember(signedInProfile.id) { RealtimeSyncRepository() }
+    DisposableEffect(realtimeSync) {
+        realtimeSync.start(scope, ::refreshCurrentUserData)
+        onDispose { realtimeSync.stop() }
     }
 
     LaunchedEffect(signedInProfile.id, role, currentProfile.unitId, notificationsEnabled) {
@@ -661,7 +669,13 @@ private fun AuthenticatedCondoTrack(
                     onNewRequest = { navigate(AppDestination.NEW_REQUEST) },
                     onRefresh = ::refreshCurrentUserData,
                     onUpdateRequest = { request, update ->
-                        maintenanceViewModel.updateRequest(request, update, context.contentResolver) {
+                        maintenanceViewModel.updateRequest(
+                            request = request,
+                            update = update,
+                            resolver = context.contentResolver,
+                            actorId = currentProfile.id.takeIf { role == UserRole.MANAGEMENT },
+                            actorName = currentProfile.fullName.takeIf { role == UserRole.MANAGEMENT }
+                        ) {
                             val statusLabel = update.status.replace('_', ' ').lowercase()
                                 .replaceFirstChar { it.uppercase() }
                             emitNotification(
@@ -782,7 +796,12 @@ private fun AuthenticatedCondoTrack(
                         }
                     },
                     onBookingAction = { target, status ->
-                        bookingViewModel.updateStatus(target, status) {
+                        bookingViewModel.updateStatus(
+                            booking = target,
+                            status = status,
+                            reviewerId = currentProfile.id.takeIf { role == UserRole.MANAGEMENT },
+                            reviewerName = currentProfile.fullName.takeIf { role == UserRole.MANAGEMENT }
+                        ) {
                             emitNotification(
                                 "BOOKING_STATUS",
                                 NotificationCategory.BOOKING,
@@ -1032,7 +1051,13 @@ private fun AuthenticatedCondoTrack(
                     refreshing = authenticatedRefreshing,
                     onRefresh = ::refreshCurrentUserData,
                     onVisitorDecision = { visitor, status ->
-                        visitorViewModel.review(visitor, status, role, currentProfile.id) {
+                        visitorViewModel.review(
+                            request = visitor,
+                            status = status,
+                            role = role,
+                            userId = currentProfile.id,
+                            reviewerName = currentProfile.fullName
+                        ) {
                             emitNotification(
                                 "VISITOR_REVIEWED",
                                 NotificationCategory.VISITOR,
@@ -1046,7 +1071,12 @@ private fun AuthenticatedCondoTrack(
                         }
                     },
                     onBookingDecision = { booking, status ->
-                        bookingViewModel.updateStatus(booking, status) {
+                        bookingViewModel.updateStatus(
+                            booking = booking,
+                            status = status,
+                            reviewerId = currentProfile.id,
+                            reviewerName = currentProfile.fullName
+                        ) {
                             emitNotification(
                                 "BOOKING_STATUS",
                                 NotificationCategory.BOOKING,

@@ -72,6 +72,7 @@ import com.example.condominium_maintenance_system.ui.theme.Coral
 import com.example.condominium_maintenance_system.ui.theme.Gold
 import com.example.condominium_maintenance_system.ui.theme.Purple
 import com.example.condominium_maintenance_system.ui.theme.accentContainer
+import com.example.condominium_maintenance_system.ui.theme.condoCardBorderColor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -380,7 +381,7 @@ private fun HomeViewSelector(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)
+            condoCardBorderColor()
         )
     ) {
         Row(
@@ -519,7 +520,7 @@ private fun HomeModuleCard(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+            condoCardBorderColor()
         )
     ) {
         Column(
@@ -575,7 +576,7 @@ private fun HomeWorkQueueCard(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
+            condoCardBorderColor()
         )
     ) {
         Row(
@@ -796,7 +797,7 @@ private fun HeaderButton(glyph: GlyphType, onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            condoCardBorderColor(strong = true)
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -947,7 +948,7 @@ private fun CondoTrackDrawer(
     unreadCount: Int,
     onNavigate: (AppDestination) -> Unit
 ) {
-    val modules = moduleItems(role)
+    val modules = drawerModuleItems(role)
     ModalDrawerSheet(
         drawerContainerColor = Color.Transparent,
         modifier = Modifier
@@ -1090,7 +1091,7 @@ private fun DrawerServiceRow(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
+            condoCardBorderColor()
         )
     ) {
         Row(
@@ -1150,7 +1151,7 @@ private fun DrawerServiceRow(
     }
 }
 
-private data class ModuleItem(
+internal data class ModuleItem(
     val title: String,
     val detail: String,
     val symbol: String,
@@ -1158,7 +1159,7 @@ private data class ModuleItem(
     val destination: AppDestination
 )
 
-private fun homeModuleItems(role: UserRole): List<ModuleItem> =
+internal fun homeModuleItems(role: UserRole): List<ModuleItem> =
     if (role == UserRole.MANAGEMENT) {
         listOf(
             ModuleItem("Complaint desk", "Review and update requests", "!", Purple, AppDestination.MAINTENANCE),
@@ -1174,22 +1175,29 @@ private fun homeModuleItems(role: UserRole): List<ModuleItem> =
             ModuleItem("Facility booking", "Check dates and reserve", "▣", Color(0xFF315CC7), AppDestination.BOOKINGS),
             ModuleItem("Billing", "View bills and upload proof", "▤", Gold, AppDestination.BILLING),
             ModuleItem("Lost & found", "Lost, found and claimed", "⌕", Color(0xFF8B6C32), AppDestination.LOST_FOUND),
-            ModuleItem("Visitor parking", "Requests and visitor passes", "◎", BlueBright, AppDestination.ACCESS),
+            ModuleItem("Visitor parking", "Requests and visitor passes", "◎", BlueBright, AppDestination.VISITOR_PARKING),
             ModuleItem("My profile", "Contact and residential unit", "◉", Purple, AppDestination.ACCESS)
         )
     }
 
-private fun moduleItems(role: UserRole): List<ModuleItem> {
-    val items = listOf(
+internal fun drawerModuleItems(role: UserRole): List<ModuleItem> {
+    val base = listOf(
         ModuleItem("User profile", "Account, visitors and roles", "◎", Purple, AppDestination.ACCESS),
         ModuleItem("Maintenance", "Requests · work · schedule", "✦", Color(0xFFA05D49), AppDestination.MAINTENANCE),
-        ModuleItem("Facility booking", "Availability · approvals", "▣", MaterialThemeColor.blue, AppDestination.BOOKINGS),
+        ModuleItem("Facility booking", "Availability · approvals", "▣", MaterialThemeColor.blue, AppDestination.BOOKINGS)
+    )
+    val visitorEntry = if (role == UserRole.RESIDENT) {
+        ModuleItem("Visitor parking", "Requests and visitor passes", "◎", BlueBright, AppDestination.VISITOR_PARKING)
+    } else {
+        ModuleItem("Visitor approvals", "Review visitor requests", "◎", BlueBright, AppDestination.PENDING_ACTIONS)
+    }
+    return base + listOf(
+        visitorEntry,
         ModuleItem("Lost & found", "Lost · found · claimed", "⌕", Color(0xFF8B6C32), AppDestination.LOST_FOUND),
         ModuleItem("Announcements", "Community · notices", "◖", BlueDeep, AppDestination.ANNOUNCEMENTS),
         ModuleItem("Notifications", "Your complete activity", "◉", BlueBright, AppDestination.NOTIFICATIONS),
         ModuleItem("Setting", "Preferences and account", "⚙", Color(0xFF667085), AppDestination.SETTINGS)
     )
-    return items
 }
 
 private object MaterialThemeColor {
