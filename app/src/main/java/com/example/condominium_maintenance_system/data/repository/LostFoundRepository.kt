@@ -53,11 +53,14 @@ class LostFoundRepository {
         )
     }
 
-    suspend fun updateStatus(itemId: String, status: String) {
+    suspend fun updateStatus(itemId: String, status: String, ownerId: String) {
         client.from(ITEM_TABLE).update(
             { set("status", status) }
         ) {
-            filter { eq("id", itemId) }
+            filter {
+                eq("id", itemId)
+                eq("author_id", ownerId)
+            }
         }
 
         val updated = client.from(ITEM_TABLE)

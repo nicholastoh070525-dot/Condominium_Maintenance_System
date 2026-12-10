@@ -57,7 +57,7 @@ fun LostFoundDetailScreen(
     profile: UserProfile,
     loading: Boolean,
     onBack: () -> Unit,
-    onMarkResolved: (LostFoundItem) -> Unit,
+    onToggleClaimStatus: (LostFoundItem) -> Unit,
     onDeletePost: (LostFoundItem) -> Unit,
     onAddComment: (LostFoundItem, String) -> Unit,
     onDeleteComment: (LostFoundComment) -> Unit
@@ -112,7 +112,7 @@ fun LostFoundDetailScreen(
                 PostDetailCard(
                     item = post,
                     profile = profile,
-                    onMarkResolved = { showResolvePost = true },
+                    onToggleClaimStatus = { showResolvePost = true },
                     onDelete = { showDeletePost = true }
                 )
             }
@@ -168,17 +168,24 @@ fun LostFoundDetailScreen(
         )
     }
 
-    if (post != null && showResolvePost && post.canMarkResolved(profile)) {
-        val action = if (post.kind == "Found") "returned to its owner" else "claimed"
+    if (post != null && showResolvePost && post.canToggleClaimStatus(profile)) {
+        val changingToClaimed = !post.isResolved()
+        val result = when {
+            !changingToClaimed -> "unclaimed"
+            post.kind == "Found" -> "claimed and returned to its owner"
+            else -> "claimed and recovered"
+        }
         AlertDialog(
             onDismissRequest = { showResolvePost = false },
-            title = { Text("Mark as claimed?") },
-            text = { Text("Confirm that \"${post.title}\" has been $action.") },
+            title = {
+                Text(if (changingToClaimed) "Mark as claimed?" else "Mark as unclaimed?")
+            },
+            text = { Text("Confirm that \"${post.title}\" is now $result.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showResolvePost = false
-                        onMarkResolved(post)
+                        onToggleClaimStatus(post)
                     }
                 ) {
                     Text("Confirm")
@@ -252,7 +259,7 @@ fun LostFoundDetailScreen(
 private fun PostDetailCard(
     item: LostFoundItem,
     profile: UserProfile,
-    onMarkResolved: () -> Unit,
+    onToggleClaimStatus: () -> Unit,
     onDelete: () -> Unit
 ) {
     val mine = item.authorId == profile.id
@@ -359,12 +366,12 @@ private fun PostDetailCard(
                     }
                 }
             }
-            if (item.canMarkResolved(profile)) {
+            if (item.canToggleClaimStatus(profile)) {
                 PrimaryActionButton(
-                    text = "Mark as claimed",
+                    text = item.claimActionLabel(),
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
-                    onMarkResolved()
+                    onToggleClaimStatus()
                 }
             }
         }

@@ -79,21 +79,25 @@ class LostFoundViewModel(
         }
     }
 
-    fun markResolved(profile: UserProfile, item: LostFoundItem, onResolved: () -> Unit = {}) {
-        if (!item.canMarkResolved(profile)) {
-            _state.update { it.copy(error = "You can only update your own post.") }
+    fun toggleClaimStatus(
+        profile: UserProfile,
+        item: LostFoundItem,
+        onUpdated: () -> Unit = {}
+    ) {
+        if (!item.canToggleClaimStatus(profile)) {
+            _state.update { it.copy(error = "Only the person who posted this item can change its claim status.") }
             return
         }
-        val newStatus = item.resolvedStatus()
+        val newStatus = item.toggledClaimStatus()
         viewModelScope.launch {
             _state.update { it.copy(error = null) }
             runCatching {
-                repository.updateStatus(item.id, newStatus)
+                repository.updateStatus(item.id, newStatus, profile.id)
                 repository.getAll()
             }
                 .onSuccess { items ->
                     _state.update { it.copy(items = items, message = "Marked as $newStatus.") }
-                    onResolved()
+                    onUpdated()
                 }
                 .onFailure { error ->
                     _state.update { it.copy(error = error.userMessage("Unable to update the post.")) }

@@ -872,9 +872,9 @@ private fun AuthenticatedCondoTrack(
                             selectedLostFoundPostId = null
                             goBack()
                         },
-                        onMarkResolved = { item ->
-                            val status = item.resolvedStatus()
-                            lostFoundViewModel.markResolved(currentProfile, item) {
+                        onToggleClaimStatus = { item ->
+                            val status = item.toggledClaimStatus()
+                            lostFoundViewModel.toggleClaimStatus(currentProfile, item) {
                                 emitNotification(
                                     "LOST_FOUND_STATUS",
                                     NotificationCategory.LOST_FOUND,

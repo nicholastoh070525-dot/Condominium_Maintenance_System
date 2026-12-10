@@ -220,13 +220,14 @@ data class LostFoundItem(
     fun canDelete(profile: UserProfile): Boolean =
         authorId == profile.id || profile.role == UserRole.MANAGEMENT
 
-    fun canMarkResolved(profile: UserProfile): Boolean =
-        !isResolved() && (
-            authorId == profile.id ||
-                (profile.role == UserRole.MANAGEMENT && kind == "Found")
-            )
+    fun canToggleClaimStatus(profile: UserProfile): Boolean =
+        authorId == profile.id
 
-    fun resolvedStatus(): String = "CLAIMED"
+    fun toggledClaimStatus(): String =
+        if (isResolved()) "UNCLAIMED" else "CLAIMED"
+
+    fun claimActionLabel(): String =
+        if (isResolved()) "Mark as unclaimed" else "Mark as claimed"
 }
 
 data class LostFoundComment(
