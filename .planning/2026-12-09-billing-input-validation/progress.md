@@ -83,6 +83,9 @@
 | Final realtime full test suite | All unit tests pass | 128 tests, 0 failures, 0 errors | Passed |
 | Final realtime debug build | APK builds successfully | Build successful | Passed |
 | Realtime migration deployment | Enable publication and replica identity | Migration created; manual Supabase deployment required | Pending deployment |
+| Leading-zero phone focused tests | `0`, `01`, and `0123456789` are rejected | Tests pass | Passed |
+| Final phone-validation suite | All unit tests pass | 135 tests, 0 failures, 0 errors | Passed |
+| Final phone-validation build | APK builds successfully | Build successful | Passed |
 
 ### Errors
 | Error | Resolution |

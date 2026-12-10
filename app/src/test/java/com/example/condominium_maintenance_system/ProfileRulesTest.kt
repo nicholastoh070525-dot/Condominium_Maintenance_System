@@ -41,21 +41,37 @@ class ProfileRulesTest {
     fun malaysianPhoneNumberIsAccepted() {
         assertNull(PhoneRules.validationMessage("108661002"))
         assertNull(PhoneRules.validationMessage("1123456789"))
-        assertNull(PhoneRules.validationMessage("0123456789"))
         assertEquals("+60 10 866 1002", PhoneRules.normalize("010-866 1002"))
         assertEquals("+60 11 2345 6789", PhoneRules.normalize("1123456789"))
     }
 
     @Test
+    fun phoneNumberCannotStartWithZero() {
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.validationMessage("0123456789")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.validationMessage("0")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.validationMessage("234567890")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.validationMessage("+60108661002")
+        )
+    }
+
+    @Test
     fun malformedPhoneNumbersAreRejected() {
         listOf(
-            "234567890",
             "12345678",
             "11234567890",
             "10a8661002",
-            "10-8661002",
-            "+60108661002",
-            "(10)8661002"
+            "10-8661002"
         ).forEach { phone ->
             assertEquals(
                 "Enter 9 or 10 digits after +60, starting with 1.",
@@ -72,6 +88,14 @@ class ProfileRulesTest {
         assertEquals(
             "Phone number must start with 1.",
             PhoneRules.typingValidationMessage("2")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.typingValidationMessage("0")
+        )
+        assertEquals(
+            "Phone number must start with 1.",
+            PhoneRules.typingValidationMessage("01")
         )
         assertEquals(
             "Phone number must start with 1.",

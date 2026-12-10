@@ -32,12 +32,11 @@ object PhoneRules {
         }
     }
 
-    fun validationMessage(phone: String): String? =
-        if (isValidFieldPhone(phone)) {
-            null
-        } else {
-            INVALID_PHONE_MESSAGE
-        }
+    fun validationMessage(phone: String): String? = when {
+        phone.isNotBlank() && !hasValidStart(phone) -> INVALID_START_MESSAGE
+        isValidFieldPhone(phone) -> null
+        else -> INVALID_PHONE_MESSAGE
+    }
 
     fun typingValidationMessage(phone: String): String? = when {
         phone.isBlank() -> null
@@ -53,14 +52,12 @@ object PhoneRules {
         ) {
             return false
         }
-        val national = phone.removePrefix("0")
-        return malaysianMobile.matches(national)
+        return malaysianMobile.matches(phone)
     }
 
     private fun hasValidStart(phone: String): Boolean {
         val first = phone.firstOrNull() ?: return true
-        if (first == '1') return true
-        return first == '0' && (phone.length == 1 || phone.getOrNull(1) == '1')
+        return first == '1'
     }
 
     private fun hasOnlyPhoneCharacters(phone: String): Boolean =

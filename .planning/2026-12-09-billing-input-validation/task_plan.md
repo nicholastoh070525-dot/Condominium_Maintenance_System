@@ -4,10 +4,10 @@
 Light-mode card surfaces have stronger borders without changing dark mode, and the home drawer has role-aware Visitor Parking navigation.
 
 ## Next Step
-None — cross-device realtime refresh is implemented and verified in the build.
+None — leading-zero phone input is rejected and verified.
 
 ## Current Phase
-Phase 7
+Phase 30
 
 ## Phases
 
@@ -199,6 +199,13 @@ Phase 7
 - [x] Run focused realtime tests
 - [x] Run full tests and debug build
 - [x] Review migration and lifecycle cleanup
+- **Status:** complete
+
+### Phase 30: Reject Leading-Zero Phone Input
+- [x] Add failing leading-zero tests
+- [x] Require the first entered digit to be `1`
+- [x] Remove zero normalization from final validation
+- [x] Run focused tests, full tests, and debug build
 - **Status:** complete
 
 ## Decisions Made
