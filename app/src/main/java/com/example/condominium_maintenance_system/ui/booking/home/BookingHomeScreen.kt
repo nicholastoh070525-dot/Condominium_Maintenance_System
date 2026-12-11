@@ -74,7 +74,7 @@ private const val STEP_MINUTES = 30               // times can be picked every 3
 private const val MAX_BOOKING_MINUTES = 4 * 60    // one booking can be at most 4 hours
 
 // Timetable sizes
-private val CELL_WIDTH = 30.dp                    // width of one 30-minute cell
+private val CELL_WIDTH = 34.dp                    // width of one 30-minute cell
 private val ROW_HEIGHT = 48.dp
 private val HEADER_HEIGHT = 36.dp
 private val NAME_COLUMN_WIDTH = 108.dp
@@ -110,6 +110,12 @@ private fun formatDuration(minutes: Int): String {
         rest == 0 -> "$hours h"
         else -> "$hours h $rest min"
     }
+}
+
+private fun formatHourLabel(hour24: Int): String {
+    val suffix = if (hour24 < 12) "AM" else "PM"
+    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+    return "$hour12 $suffix"
 }
 
 // How many minutes of the opening hours are still free for one facility on one day
@@ -1694,19 +1700,8 @@ private fun TimetableDialog(
     var selectedBooking by remember { mutableStateOf<FacilityBooking?>(null) }
     var decisionToConfirm by remember { mutableStateOf<BookingDecision?>(null) }
 
-    LaunchedEffect(date, bookings, facilities, horizontalState.maxValue) {
+    LaunchedEffect(date, bookings, facilities) {
         val dayBookings = bookings.filter { it.date == date && it.occupiesSlot() }
-        val focusMinute = if (date == today) {
-            nowMinutes()
-        } else {
-            dayBookings.minOfOrNull { it.startMinute } ?: OPEN_MINUTE
-        }
-        val focusCell = ((focusMinute - OPEN_MINUTE) / STEP_MINUTES)
-            .coerceIn(0, (totalCells - 6).coerceAtLeast(0))
-        horizontalState.scrollTo(
-            with(density) { (CELL_WIDTH * focusCell).roundToPx() }
-        )
-
         val firstBookedFacility = facilities.indexOfFirst { facility ->
             dayBookings.any { it.facility == facility.name }
         }
@@ -1763,7 +1758,14 @@ private fun TimetableDialog(
                     }
                     DayArrow("›", enabled = date < maxDate) { onDayChange(addDays(date, 1)) }
                 }
-                Spacer(Modifier.height(12.dp))
+                Text(
+                    "${formatMinutes(OPEN_MINUTE)} — ${formatMinutes(CLOSE_MINUTE)}",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(9.dp))
                 Row(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1781,40 +1783,45 @@ private fun TimetableDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Text(
+                    "Swipe sideways for later times. Tap a booking block for its full details.",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(12.dp))
                 if (facilities.isEmpty()) {
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         EmptyStateCard("No facilities yet", "Facilities added by management will appear here.")
                     }
                 } else {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .width(NAME_COLUMN_WIDTH)
-                                    .height(HEADER_HEIGHT)
-                                    .background(surface)
-                                    .padding(start = 12.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    "Facility",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(HEADER_HEIGHT)
-                                    .clipToBounds()
-                            ) {
-                                Row(
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Box(
                                     modifier = Modifier
-                                        .offset { IntOffset(-horizontalState.value, 0) }
-                                        .width(gridWidth)
+                                        .width(NAME_COLUMN_WIDTH)
                                         .height(HEADER_HEIGHT)
                                         .background(surface)
+                                        .padding(start = 10.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(
+                                        "Facility",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(HEADER_HEIGHT)
+                                        .background(surface)
+                                        .horizontalScroll(horizontalState)
                                 ) {
                                     hours.forEach { hour ->
                                         Box(
@@ -1832,58 +1839,66 @@ private fun TimetableDialog(
                                             contentAlignment = Alignment.CenterStart
                                         ) {
                                             Text(
-                                                hour.toString().padStart(2, '0') + ":00",
+                                                formatHourLabel(hour),
                                                 modifier = Modifier.padding(start = 4.dp),
                                                 style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                 }
                             }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(verticalState)
-                        ) {
-                            Column(modifier = Modifier.width(NAME_COLUMN_WIDTH)) {
-                                facilities.forEach { facility ->
-                                    val symbolColor = accentContent(accentFor(facility.name))
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(ROW_HEIGHT)
-                                            .background(surface)
-                                            .drawBehind {
-                                                drawLine(
-                                                    lineColor,
-                                                    Offset(0f, size.height),
-                                                    Offset(size.width, size.height),
-                                                    strokeWidth = 1f
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(verticalState)
+                            ) {
+                                Column(modifier = Modifier.width(NAME_COLUMN_WIDTH)) {
+                                    facilities.forEachIndexed { index, facility ->
+                                        val symbolColor = accentContent(accentFor(facility.name))
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(ROW_HEIGHT)
+                                                .background(
+                                                    if (index % 2 == 0) surface
+                                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
                                                 )
-                                            }
-                                            .padding(horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            facility.symbol,
-                                            color = symbolColor,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            facility.name,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                                .drawBehind {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(0f, size.height),
+                                                        Offset(size.width, size.height),
+                                                        strokeWidth = 1f
+                                                    )
+                                                }
+                                                .padding(horizontal = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                facility.symbol,
+                                                color = symbolColor,
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(
+                                                facility.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            Column(modifier = Modifier.weight(1f).horizontalScroll(horizontalState)) {
-                                Column(modifier = Modifier.width(gridWidth)) {
-                                    facilities.forEach { facility ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(horizontalState)
+                                ) {
+                                    Box(modifier = Modifier.width(gridWidth)) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                    facilities.forEachIndexed { index, facility ->
                                         val maintenanceBlock = blockForFacility(
                                             facilityBlocks,
                                             facility,
@@ -1897,13 +1912,34 @@ private fun TimetableDialog(
                                             },
                                             role = role,
                                             residentUnit = residentUnit,
-                                            gridWidth = gridWidth,
+                                            cellWidth = CELL_WIDTH,
                                             totalCells = totalCells,
                                             maintenanceBlock = maintenanceBlock,
                                             selectedBookingId = selectedBooking?.id,
+                                            alternateRow = index % 2 == 1,
                                             onBookingClick = { selectedBooking = it }
                                         )
                                     }
+                                    }
+                                    if (date == today && nowMinutes() in OPEN_MINUTE..CLOSE_MINUTE) {
+                                        val nowX = CELL_WIDTH *
+                                                ((nowMinutes() - OPEN_MINUTE) / STEP_MINUTES.toFloat())
+                                        val currentTimeColor = MaterialTheme.colorScheme.primary
+                                        Canvas(modifier = Modifier.matchParentSize()) {
+                                            drawLine(
+                                                color = currentTimeColor,
+                                                start = Offset(nowX.toPx(), 0f),
+                                                end = Offset(nowX.toPx(), size.height),
+                                                strokeWidth = 2.dp.toPx()
+                                            )
+                                            drawCircle(
+                                                color = currentTimeColor,
+                                                radius = 3.dp.toPx(),
+                                                center = Offset(nowX.toPx(), 3.dp.toPx())
+                                            )
+                                        }
+                                    }
+                                }
                                 }
                             }
                         }
@@ -1972,6 +2008,218 @@ private fun TimetableDialog(
             },
             shape = RoundedCornerShape(24.dp)
         )
+    }
+}
+
+@Composable
+private fun FullDayTimetableAgenda(
+    date: Int,
+    facilities: List<Facility>,
+    bookings: List<FacilityBooking>,
+    facilityBlocks: List<FacilityBlock>,
+    role: UserRole,
+    residentUnit: String,
+    onBookingClick: (FacilityBooking) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeBookings = bookings.filter { it.date == date && it.occupiesSlot() }
+    val maintenanceBlocks = facilityBlocks.filter { it.date == date }
+    val hours = (OPEN_MINUTE / 60) until (CLOSE_MINUTE / 60)
+
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (maintenanceBlocks.isNotEmpty()) {
+            item(key = "maintenance") {
+                MaintenanceAgendaNotice(
+                    blocks = maintenanceBlocks,
+                    facilities = facilities
+                )
+            }
+        }
+        items(hours.toList(), key = { it }) { hour ->
+            val hourStart = hour * 60
+            val hourEnd = hourStart + 60
+            val currentBookings = activeBookings.filter { booking ->
+                booking.startMinute < hourEnd && booking.endMinute > hourStart
+            }
+            FullDayHourRow(
+                hour = hour,
+                date = date,
+                today = todayDate(),
+                bookings = currentBookings,
+                role = role,
+                residentUnit = residentUnit,
+                onBookingClick = onBookingClick
+            )
+        }
+        item(key = "closing") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "22:00",
+                    modifier = Modifier.width(58.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                )
+                Text(
+                    "Facility closes",
+                    modifier = Modifier.padding(start = 10.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaintenanceAgendaNotice(
+    blocks: List<FacilityBlock>,
+    facilities: List<Facility>
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = accentContainer(Coral),
+        contentColor = accentContent(Coral),
+        border = BorderStroke(1.dp, accentBorder(Coral))
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "Maintenance scheduled",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            blocks.forEach { block ->
+                val target = when (block.scope) {
+                    BookingBlockScope.ALL_FACILITIES -> "All facilities"
+                    BookingBlockScope.FACILITY -> facilities
+                        .firstOrNull { it.id == block.facilityId }
+                        ?.name
+                        ?: "One facility"
+                    BookingBlockScope.NONE -> "Facility"
+                }
+                Text(
+                    "$target · ${block.title}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullDayHourRow(
+    hour: Int,
+    date: Int,
+    today: Int,
+    bookings: List<FacilityBooking>,
+    role: UserRole,
+    residentUnit: String,
+    onBookingClick: (FacilityBooking) -> Unit
+) {
+    val currentHour = if (date == today) nowMinutes() / 60 else -1
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                RoundedCornerShape(17.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(modifier = Modifier.width(48.dp)) {
+            Text(
+                hour.toString().padStart(2, '0') + ":00",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (hour == currentHour) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "NOW",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (bookings.isEmpty()) {
+                Text(
+                    "All facilities free",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                bookings.sortedBy { it.startMinute }.forEach { booking ->
+                    val accent = when (booking.status) {
+                        "Pending" -> Gold
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    val mine = role == UserRole.RESIDENT && booking.unit == residentUnit
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable { onBookingClick(booking) },
+                        shape = RoundedCornerShape(13.dp),
+                        color = accentContainer(accent),
+                        contentColor = accentContent(accent),
+                        border = BorderStroke(
+                            if (mine) 2.dp else 1.dp,
+                            if (mine) accentContent(accent) else accentBorder(accent)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    booking.facility,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                StatusPill(booking.status, statusTone(booking.status))
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                if (role == UserRole.MANAGEMENT) {
+                                    "Unit ${booking.unit} · ${timeRangeLabel(booking.startMinute, booking.endMinute)}"
+                                } else {
+                                    timeRangeLabel(booking.startMinute, booking.endMinute)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2082,21 +2330,28 @@ private fun TimetableRow(
     bookings: List<FacilityBooking>,
     role: UserRole,
     residentUnit: String,
-    gridWidth: Dp,
+    cellWidth: Dp,
     totalCells: Int,
     maintenanceBlock: FacilityBlock?,
     selectedBookingId: String?,
+    alternateRow: Boolean,
     onBookingClick: (FacilityBooking) -> Unit
 ) {
     val lineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     val hourLineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
     Box(
         modifier = Modifier
-            .width(gridWidth)
+            .width(cellWidth * totalCells.toFloat())
             .height(ROW_HEIGHT)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                if (alternateRow) {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+            )
             .drawBehind {
-                val cell = CELL_WIDTH.toPx()
+                val cell = cellWidth.toPx()
                 for (i in 0..totalCells) {
                     drawLine(
                         if (i % 2 == 0) hourLineColor else lineColor,
@@ -2133,10 +2388,15 @@ private fun TimetableRow(
                 val mine = booking.unit == residentUnit
                 val selected = booking.id == selectedBookingId
                 val shape = RoundedCornerShape(8.dp)
+                val segmentWidth =
+                    cellWidth * ((end - start) / STEP_MINUTES.toFloat())
                 Box(
                     modifier = Modifier
-                        .offset(x = CELL_WIDTH * ((start - OPEN_MINUTE) / STEP_MINUTES.toFloat()))
-                        .width(CELL_WIDTH * ((end - start) / STEP_MINUTES.toFloat()))
+                        .offset(
+                            x = cellWidth *
+                                    ((start - OPEN_MINUTE) / STEP_MINUTES.toFloat())
+                        )
+                        .width(segmentWidth)
                         .fillMaxHeight()
                         .padding(2.dp)
                         .background(blockColor, shape)
@@ -2152,14 +2412,16 @@ private fun TimetableRow(
                         ),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(
-                        booking.unit,
-                        modifier = Modifier.padding(horizontal = 5.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (segmentWidth >= 34.dp) {
+                        Text(
+                            booking.unit,
+                            modifier = Modifier.padding(horizontal = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
