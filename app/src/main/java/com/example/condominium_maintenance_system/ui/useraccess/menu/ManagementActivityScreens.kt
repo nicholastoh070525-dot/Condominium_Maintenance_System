@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.condominium_maintenance_system.data.model.MaintenanceRules
 import com.example.condominium_maintenance_system.data.model.ManagementAuditRules
+import com.example.condominium_maintenance_system.data.model.AccountStatus
 import com.example.condominium_maintenance_system.data.model.BillingRules
 import com.example.condominium_maintenance_system.data.model.FacilityBooking
 import com.example.condominium_maintenance_system.data.model.MaintenanceRequest
@@ -60,6 +61,8 @@ import java.util.Locale
 fun UserDirectoryScreen(
     profiles: List<UserProfile>,
     onBack: () -> Unit,
+    activatingProfileId: String? = null,
+    onActivateAccount: (UserProfile) -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
@@ -150,6 +153,8 @@ fun UserDirectoryScreen(
     selectedProfile?.let { profile ->
         UserProfileDetailDialog(
             profile = profile,
+            activating = activatingProfileId == profile.id,
+            onActivate = { onActivateAccount(profile) },
             onDismiss = { selectedProfileId = null }
         )
     }
@@ -484,6 +489,15 @@ private fun UserDirectoryRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    if (profile.accountStatus == AccountStatus.ACTIVE) "Active" else "Deactivated",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (profile.accountStatus == AccountStatus.ACTIVE) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
+                )
             }
         }
     }
@@ -492,6 +506,8 @@ private fun UserDirectoryRow(
 @Composable
 private fun UserProfileDetailDialog(
     profile: UserProfile,
+    activating: Boolean,
+    onActivate: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -514,10 +530,21 @@ private fun UserProfileDetailDialog(
                 UserDetailLine("Unit", profile.unitCode ?: "No unit")
                 UserDetailLine("Email", profile.email)
                 UserDetailLine("Phone", profile.phone)
+                UserDetailLine(
+                    "Status",
+                    if (profile.accountStatus == AccountStatus.ACTIVE) "Active" else "Deactivated"
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            Row {
+                TextButton(onClick = onDismiss) { Text("Close") }
+                if (profile.accountStatus != AccountStatus.ACTIVE) {
+                    TextButton(onClick = onActivate, enabled = !activating) {
+                        Text(if (activating) "Activating…" else "Activate account")
+                    }
+                }
+            }
         }
     )
 }

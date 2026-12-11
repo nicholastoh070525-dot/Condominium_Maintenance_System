@@ -268,7 +268,11 @@ private fun LoginPage(
                 email = it
                 onClearFeedback()
             },
-            KeyboardType.Email
+            KeyboardType.Email,
+            onClear = {
+                email = ""
+                onClearFeedback()
+            }
         )
         Spacer(Modifier.height(10.dp))
         AuthField(
@@ -353,7 +357,13 @@ private fun RegistrationPage(
             },
             isError = nameError != null,
             supportingText = nameError,
-            autoCorrectEnabled = false
+            autoCorrectEnabled = false,
+            onClear = {
+                name = ""
+                showValidation = false
+                validation = null
+                onClearFeedback()
+            }
         )
         Spacer(Modifier.height(9.dp))
         AuthField(
@@ -365,7 +375,13 @@ private fun RegistrationPage(
                 validation = null
                 onClearFeedback()
             },
-            KeyboardType.Email
+            KeyboardType.Email,
+            onClear = {
+                email = ""
+                showValidation = false
+                validation = null
+                onClearFeedback()
+            }
         )
         Spacer(Modifier.height(9.dp))
         AuthField(
@@ -598,7 +614,12 @@ private fun ForgotEmailPage(
             },
             keyboardType = KeyboardType.Email,
             isError = emailError != null,
-            supportingText = emailError
+            supportingText = emailError,
+            onClear = {
+                email = ""
+                emailError = null
+                onClearFeedback()
+            }
         )
         Spacer(Modifier.height(16.dp))
         AuthPrimaryButton("Send recovery code", busy) {
@@ -721,7 +742,8 @@ private fun AuthField(
     isError: Boolean = false,
     supportingText: String? = null,
     autoCorrectEnabled: Boolean? = null,
-    onFocusChanged: (Boolean) -> Unit = {}
+    onFocusChanged: (Boolean) -> Unit = {},
+    onClear: (() -> Unit)? = null
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -749,8 +771,9 @@ private fun AuthField(
         } else {
             androidx.compose.ui.text.input.VisualTransformation.None
         },
-        trailingIcon = if (isPassword) {
-            {
+        trailingIcon = when {
+            isPassword -> {
+                {
                 IconButton(
                     onClick = { passwordVisible = !passwordVisible },
                     modifier = Modifier.semantics {
@@ -769,8 +792,25 @@ private fun AuthField(
                     )
                 }
             }
-        } else {
-            null
+            }
+            onClear != null && value.isNotEmpty() -> {
+                {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Clear $label"
+                        }
+                    ) {
+                        Glyph(
+                            type = GlyphType.CLOSE,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                }
+            }
+            else -> null
         },
         modifier = Modifier
             .fillMaxWidth()

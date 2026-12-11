@@ -30,3 +30,5 @@
 | Error | Resolution |
 |-------|------------|
 | Migration foreign key failed because `condotrack_profiles.user_id` is not unique | Target `auth.users(id)`, which uniquely identifies the resident account |
+| Creating three December bills failed with `condotrack_bills_unit_month_key` | Drop the legacy unit/month constraint and enforce resident/month uniqueness |
+| Notification refresh showed a socket timeout with a raw Supabase URL | Add a readable timeout message |

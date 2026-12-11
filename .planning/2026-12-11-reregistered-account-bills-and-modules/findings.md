@@ -13,6 +13,8 @@
 - The project already contains a migration that adds all CondoTrack module tables to the realtime publication.
 - Three resident profiles exist: Bryan and user A share `A-11-01`; Brendan uses `A-20-25`.
 - `getBillableUnits()` collapses profiles with `associateBy { unitId }`, and bill duplicate checks use unit IDs, causing two bills for three residents.
+- The preview correctly shows three recipients, but insertion still fails because `condotrack_bills_unit_month_key` enforces one bill per unit and month.
+- A Supabase notification request timed out and exposed the raw request URL; timeout messages should be mapped to a concise retry message.
 
 ## Technical Decisions
 | Decision | Rationale |
@@ -25,6 +27,7 @@
 |-------|------------|
 | Bills were present in PostgreSQL but did not automatically appear on the resident app | Apply the realtime publication migration |
 | Multiple residents on one unit were collapsed into one bill recipient | Move ownership and duplicate checks to resident IDs |
+| Preserve per-month duplicate prevention while allowing shared-unit residents | Use a unique index on `(resident_id, billing_month)` |
 
 ## Resources
 - `supabase/migrations/202612100002_enable_condotrack_realtime.sql`

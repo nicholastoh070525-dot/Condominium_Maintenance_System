@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.condominium_maintenance_system.data.local.AuthSessionStore
+import com.example.condominium_maintenance_system.data.model.AccountStatusRules
 import com.example.condominium_maintenance_system.data.model.RegistrationRules
 import com.example.condominium_maintenance_system.data.model.AuthSignInRules
 import com.example.condominium_maintenance_system.data.model.RecoveryRules
@@ -82,6 +83,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val profileLookup = runCatching {
                 profileRepository.getProfileByEmail(normalizedEmail)
             }
+            val existingProfile = profileLookup.getOrNull()
+            if (existingProfile != null &&
+                !AccountStatusRules.canSignIn(existingProfile.accountStatus)
+            ) {
+                error(AccountStatusRules.DEACTIVATED_LOGIN_MESSAGE)
+            }
             val signIn = authRepository.signIn(normalizedEmail, password)
             if (signIn.isFailure) {
                 val cause = signIn.exceptionOrNull()
@@ -102,6 +109,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val userId = authRepository.currentUserId() ?: error("Account could not be loaded.")
             val profile = profileRepository.getProfile(userId)
                 ?: error("Your CondoTrack profile is missing.")
+            if (!AccountStatusRules.canSignIn(profile.accountStatus)) {
+                authRepository.signOut()
+                error(AccountStatusRules.DEACTIVATED_LOGIN_MESSAGE)
+            }
             sessionStore.save(profile)
             _state.update {
                 it.copy(profile = profile, loading = false, busy = false, message = "Welcome back.")
@@ -216,10 +227,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         execute("Sending recovery code…") {
-            authRepository.requestPasswordReset(email).getOrThrow()
+            val normalizedEmail = email.trim().lowercase()
+            requireActiveRecoveryEmail(normalizedEmail)
+            authRepository.requestPasswordReset(normalizedEmail).getOrThrow()
             _state.update {
                 it.copy(
-                    recoveryEmail = email.trim().lowercase(),
+                    recoveryEmail = normalizedEmail,
                     recoveryResendVersion = 0,
                     recoveryVerified = false,
                     busy = false,
@@ -257,6 +270,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun resendRecoveryCode() {
         val email = _state.value.recoveryEmail ?: return
         execute("Sending a new code…") {
+            requireActiveRecoveryEmail(email)
             authRepository.requestPasswordReset(email).getOrThrow()
             _state.update {
                 it.copy(
@@ -346,13 +360,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun completeAccountDeletion() {
+    fun completeAccountDeactivation() {
         viewModelScope.launch {
             runCatching { authRepository.signOut() }
             sessionStore.clear()
             _state.value = AuthUiState(
                 loading = false,
-                message = "Your account was deleted."
+                message = "Your account is deactivated. Contact management to reactivate it."
             )
         }
     }
@@ -361,6 +375,13 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.profile?.id != profile.id) return
         sessionStore.save(profile)
         _state.update { it.copy(profile = profile) }
+    }
+
+    private suspend fun requireActiveRecoveryEmail(email: String) {
+        val profile = profileRepository.getProfileByEmail(email) ?: return
+        if (!AccountStatusRules.canSignIn(profile.accountStatus)) {
+            error(AccountStatusRules.DEACTIVATED_LOGIN_MESSAGE)
+        }
     }
 
     private fun restoreSession() {
@@ -423,6 +444,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         val stored = remoteResult.getOrNull()
             ?: return SessionRestoreResult(profile = null, error = null)
+        if (!AccountStatusRules.canSignIn(stored.accountStatus)) {
+            runCatching { authRepository.signOut() }
+            sessionStore.clear()
+            return SessionRestoreResult(
+                profile = null,
+                error = AccountStatusRules.DEACTIVATED_LOGIN_MESSAGE
+            )
+        }
         val authEmail = authRepository.currentEmail()
         val synced = if (stored.role == com.example.condominium_maintenance_system.data.model.UserRole.MANAGEMENT &&
             authEmail != null && stored.email != authEmail

@@ -14,7 +14,8 @@ data class ProfileRow(
     @SerialName("unit_id") val unitId: String? = null,
     @SerialName("unit_code") val unitCode: String? = null,
     @SerialName("avatar_key") val avatarKey: String = "AM",
-    @SerialName("avatar_url") val avatarUrl: String? = null
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("account_status") val accountStatus: String = "ACTIVE"
 )
 
 @Serializable
@@ -89,7 +90,13 @@ data class NewProfilePayload(
     val role: String,
     @SerialName("unit_id") val unitId: String? = null,
     @SerialName("unit_code") val unitCode: String? = null,
-    @SerialName("avatar_key") val avatarKey: String = "AM"
+    @SerialName("avatar_key") val avatarKey: String = "AM",
+    @SerialName("account_status") val accountStatus: String = "ACTIVE"
+)
+
+@Serializable
+data class ActivateAccountPayload(
+    @SerialName("target_user_id") val targetUserId: String
 )
 
 @Serializable

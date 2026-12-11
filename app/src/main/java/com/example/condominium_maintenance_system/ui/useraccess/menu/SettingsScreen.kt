@@ -49,7 +49,7 @@ fun SettingsScreen(
     onNotificationsChanged: (Boolean) -> Unit,
     onDarkModeChanged: (Boolean) -> Unit,
     deletingAccount: Boolean = false,
-    onDeleteAccount: (String) -> Unit = {}
+    onDeactivateAccount: (String) -> Unit = {}
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
@@ -122,13 +122,12 @@ fun SettingsScreen(
             onDismissRequest = {
                 if (!deletingAccount) showDeleteDialog = false
             },
-            title = { Text("Delete your account?") },
+            title = { Text("Deactivate your account?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "This permanently deletes your profile, requests, bookings, " +
-                            "lost-and-found posts, notifications, bills, payments and uploaded files. " +
-                            "You can register again with the same email as a new account."
+                        "This deactivates your account and signs you out. Your profile and records " +
+                            "are retained. Management must activate your account before you can sign in again."
                     )
                     OutlinedTextField(
                         value = password,
@@ -155,10 +154,10 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     enabled = password.isNotBlank() && !deletingAccount,
-                    onClick = { onDeleteAccount(password) }
+                    onClick = { onDeactivateAccount(password) }
                 ) {
                     Text(
-                        if (deletingAccount) "Deleting…" else "Delete account",
+                        if (deletingAccount) "Deactivating…" else "Deactivate account",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -268,12 +267,12 @@ private fun SettingsDeleteRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "Delete account",
+                "Deactivate account",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error
             )
             Text(
-                "Permanently remove this account and its records.",
+                "Sign out and require management approval before signing in again.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

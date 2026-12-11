@@ -40,4 +40,16 @@ class AuthErrorRulesTest {
             error.userMessage("Something went wrong.")
         )
     }
+
+    @Test
+    fun socketTimeoutHidesRawRequestUrl() {
+        val error = IllegalStateException(
+            "Socket timeout has expired [url=https://oprxmjrjehzojfodmsmh.supabase.co/rest/v1/condotrack_notifications]"
+        )
+
+        assertEquals(
+            "The connection timed out. Check your internet connection and try again.",
+            error.userMessage("Something went wrong.")
+        )
+    }
 }

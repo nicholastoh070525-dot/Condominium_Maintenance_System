@@ -36,6 +36,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -840,6 +843,28 @@ fun EditProfileScreen(
                         capitalization = KeyboardCapitalization.Words,
                         autoCorrectEnabled = false
                     ),
+                    trailingIcon = if (name.isNotEmpty()) {
+                        {
+                            IconButton(
+                                onClick = {
+                                    name = ""
+                                    formError = null
+                                },
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Clear full name"
+                                }
+                            ) {
+                                Glyph(
+                                    type = GlyphType.CLOSE,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -877,6 +902,30 @@ fun EditProfileScreen(
                     singleLine = true,
                     readOnly = profile.role == UserRole.RESIDENT,
                     enabled = profile.role == UserRole.MANAGEMENT,
+                    trailingIcon = if (
+                        profile.role == UserRole.MANAGEMENT && email.isNotEmpty()
+                    ) {
+                        {
+                            IconButton(
+                                onClick = {
+                                    email = ""
+                                    formError = null
+                                },
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Clear email address"
+                                }
+                            ) {
+                                Glyph(
+                                    type = GlyphType.CLOSE,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )

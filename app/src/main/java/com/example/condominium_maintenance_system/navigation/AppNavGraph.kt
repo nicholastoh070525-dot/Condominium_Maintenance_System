@@ -162,7 +162,7 @@ fun AppNavGraph(
             AuthenticatedCondoTrack(
                 signedInProfile = profile,
                 onSignedOut = authViewModel::signOut,
-                onAccountDeleted = authViewModel::completeAccountDeletion,
+                onAccountDeactivated = authViewModel::completeAccountDeactivation,
                 authError = authState.error,
                 onClearAuthError = authViewModel::clearFeedback,
                 onProfileCached = authViewModel::cacheProfile,
@@ -179,7 +179,7 @@ fun AppNavGraph(
 private fun AuthenticatedCondoTrack(
     signedInProfile: UserProfile,
     onSignedOut: () -> Unit,
-    onAccountDeleted: () -> Unit,
+    onAccountDeactivated: () -> Unit,
     authError: String?,
     onClearAuthError: () -> Unit,
     onProfileCached: (UserProfile) -> Unit,
@@ -343,8 +343,11 @@ private fun AuthenticatedCondoTrack(
         }
     }
 
-    LaunchedEffect(profileState.error) {
-        profileState.error?.let { showMessage(it) }
+    LaunchedEffect(profileState.message, profileState.error) {
+        if (profileState.error != null || profileState.message != null) {
+            profileState.error?.let { showMessage(it) }
+            profileViewModel.clearFeedback()
+        }
     }
     LaunchedEffect(visitorState.error) {
         visitorState.error?.let { showMessage(it) }
@@ -634,9 +637,9 @@ private fun AuthenticatedCondoTrack(
                     onEditProfile = { navigate(AppDestination.EDIT_PROFILE) },
                     onNotificationsChanged = onNotificationsChanged,
                     onDarkModeChanged = onDarkModeChanged,
-                    onDeleteAccount = { password ->
-                        profileViewModel.deleteAccount(password) { deleted ->
-                            if (deleted) onAccountDeleted()
+                    onDeactivateAccount = { password ->
+                        profileViewModel.deactivateAccount(password) { deactivated ->
+                            if (deactivated) onAccountDeactivated()
                         }
                     }
                 )
@@ -1060,6 +1063,10 @@ private fun AuthenticatedCondoTrack(
                 AppDestination.USER_DIRECTORY -> UserDirectoryScreen(
                     profiles = profileState.profiles,
                     onBack = ::goBack,
+                    activatingProfileId = profileState.activatingAccountId,
+                    onActivateAccount = { profile ->
+                        profileViewModel.activateAccount(profile.id)
+                    },
                     refreshing = authenticatedRefreshing,
                     onRefresh = ::refreshCurrentUserData
                 )

@@ -23,6 +23,7 @@ data class ProfileUiState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val deletingAccount: Boolean = false,
+    val activatingAccountId: String? = null,
     val error: String? = null,
     val message: String? = null
 )
@@ -129,7 +130,7 @@ class ProfileViewModel(
         }
     }
 
-    fun deleteAccount(
+    fun deactivateAccount(
         password: String,
         onComplete: (Boolean) -> Unit = {}
     ) {
@@ -140,7 +141,7 @@ class ProfileViewModel(
             }
             runCatching {
                 authRepository.verifyCurrentAccountPassword(password).getOrThrow()
-                authRepository.deleteOwnAccount().getOrThrow()
+                authRepository.deactivateOwnAccount().getOrThrow()
             }.onSuccess {
                 _state.update {
                     it.copy(
@@ -154,11 +155,50 @@ class ProfileViewModel(
                 _state.update {
                     it.copy(
                         deletingAccount = false,
-                        error = error.userMessage("Unable to delete your account.")
+                        error = error.userMessage("Unable to deactivate your account.")
                     )
                 }
                 onComplete(false)
             }
         }
+    }
+
+    fun activateAccount(
+        userId: String,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        if (_state.value.activatingAccountId != null) return
+        viewModelScope.launch {
+            _state.update { it.copy(activatingAccountId = userId, error = null, message = null) }
+            runCatching {
+                val current = _state.value.profile ?: error("Profile not loaded.")
+                if (current.role != UserRole.MANAGEMENT) {
+                    error("Only management can activate accounts.")
+                }
+                repository.activateAccount(userId)
+                repository.getAllProfiles()
+            }.onSuccess { profiles ->
+                _state.update {
+                    it.copy(
+                        profiles = profiles,
+                        activatingAccountId = null,
+                        message = "Account activated. The user can sign in again."
+                    )
+                }
+                onComplete(true)
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        activatingAccountId = null,
+                        error = error.userMessage("Unable to activate the account.")
+                    )
+                }
+                onComplete(false)
+            }
+        }
+    }
+
+    fun clearFeedback() {
+        _state.update { it.copy(error = null, message = null) }
     }
 }

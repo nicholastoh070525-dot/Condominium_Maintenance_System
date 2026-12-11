@@ -4,10 +4,10 @@
 Ensure a re-registered resident profile is billable and receives live updates for Bills and all realtime-enabled CondoTrack modules.
 
 ## Next Step
-None. Resident-specific billing, migration, tests, and build are complete.
+Replace the obsolete unique unit/month bill constraint with resident/month uniqueness.
 
 ## Current Phase
-Phase 7
+Phase 8
 
 ## Phases
 
@@ -50,6 +50,16 @@ Phase 7
 - [x] Run the Android test suite and debug build
 - **Status:** complete
 
+### Phase 8: Database uniqueness correction
+- [ ] Replace `(unit_id, billing_month)` uniqueness with `(resident_id, billing_month)`
+- [ ] Verify three residents can receive independent bills in the same month
+- **Status:** in_progress
+
+### Phase 9: Verification and network message
+- [ ] Map notification socket timeouts to a readable retry message
+- [ ] Run tests and rebuild the app
+- **Status:** pending
+
 ## Decisions Made
 | Decision | Rationale |
 |----------|-----------|
@@ -62,3 +72,4 @@ Phase 7
 | Supabase realtime publication contained zero CondoTrack tables | Apply `202612100002_enable_condotrack_realtime.sql` |
 | Three resident profiles shared only two unit IDs | Add resident-level bill and payment ownership |
 | Foreign key initially targeted non-unique profile `user_id` | Reference the unique Supabase Auth user ID instead |
+| Legacy `(unit_id, billing_month)` uniqueness blocked the third shared-unit bill | Use `(resident_id, billing_month)` uniqueness |

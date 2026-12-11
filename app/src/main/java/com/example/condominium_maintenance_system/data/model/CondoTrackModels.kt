@@ -367,6 +367,17 @@ data class ManagementBillingSnapshot(
     val paidBills: List<ManagementBill>
 )
 
+enum class AccountStatus {
+    ACTIVE,
+    DEACTIVATED;
+
+    companion object {
+        fun fromDatabase(value: String?): AccountStatus =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+                ?: DEACTIVATED
+    }
+}
+
 data class UserProfile(
     val id: String,
     val fullName: String,
@@ -376,7 +387,8 @@ data class UserProfile(
     val unitId: String? = null,
     val unitCode: String? = null,
     val avatarKey: String = "AM",
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val accountStatus: AccountStatus = AccountStatus.ACTIVE
 )
 
 data class PaymentRecord(

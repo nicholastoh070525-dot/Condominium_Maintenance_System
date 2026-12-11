@@ -45,6 +45,10 @@ internal fun Throwable.userMessage(fallback: String): String {
             "request_timeout" in normalized ->
             "The request timed out. The email may still arrive, so check Inbox and Spam before trying again."
 
+        "socket timeout" in normalized ||
+            "connect timed out" in normalized ->
+            "The connection timed out. Check your internet connection and try again."
+
         "rate limit" in normalized ||
             "too many requests" in normalized ||
             "security purposes" in normalized ->

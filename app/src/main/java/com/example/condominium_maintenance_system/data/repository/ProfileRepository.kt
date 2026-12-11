@@ -1,6 +1,8 @@
 package com.example.condominium_maintenance_system.data.repository
 
 import android.net.Uri
+import com.example.condominium_maintenance_system.data.model.AccountStatus
+import com.example.condominium_maintenance_system.data.model.ActivateAccountPayload
 import com.example.condominium_maintenance_system.data.model.NewProfilePayload
 import com.example.condominium_maintenance_system.data.model.PhoneRules
 import com.example.condominium_maintenance_system.data.model.ProfileRow
@@ -12,6 +14,8 @@ import com.example.condominium_maintenance_system.data.model.UnitAvailability
 import com.example.condominium_maintenance_system.data.model.UserProfile
 import com.example.condominium_maintenance_system.data.model.UserRole
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import java.util.UUID
 
@@ -154,6 +158,13 @@ class ProfileRepository {
         return getProfile(userId)
     }
 
+    suspend fun activateAccount(userId: String) {
+        client.postgrest.rpc(
+            function = "activate_condotrack_account",
+            parameters = ActivateAccountPayload(userId)
+        )
+    }
+
     suspend fun uploadAvatar(userId: String, uri: Uri, resolver: android.content.ContentResolver): String {
         val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Unable to read the selected image.")
@@ -177,6 +188,7 @@ class ProfileRepository {
         unitId = unitId,
         unitCode = unitCode,
         avatarKey = avatarKey,
-        avatarUrl = avatarUrl
+        avatarUrl = avatarUrl,
+        accountStatus = AccountStatus.fromDatabase(accountStatus)
     )
 }

@@ -96,6 +96,13 @@ class AuthRepository {
         }
     }
 
+    suspend fun deactivateOwnAccount(): Result<Unit> = runCatching {
+        val response = SupabaseProvider.client.functions.invoke("deactivate-account")
+        check(response.status.value in 200..299) {
+            "Your account could not be deactivated."
+        }
+    }
+
     suspend fun currentUserId(): String? = auth.currentUserOrNull()?.id
 
     suspend fun currentEmail(): String? = auth.currentUserOrNull()?.email
