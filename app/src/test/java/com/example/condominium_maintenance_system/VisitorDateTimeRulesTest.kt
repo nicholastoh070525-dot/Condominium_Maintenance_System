@@ -129,4 +129,26 @@ class VisitorDateTimeRulesTest {
         assertNotNull(result.isoValue)
         assertEquals("15 Nov 2026 · 18:30", result.displayValue)
     }
+
+    @Test
+    fun storedUtcTimestampDisplaysInDeviceTimeZone() {
+        assertEquals(
+            "2026-12-13 13:00",
+            VisitorDateTimeRules.formatStoredTimestamp(
+                value = "2026-12-13T05:00:00+00:00",
+                timeZone = timeZone
+            )
+        )
+    }
+
+    @Test
+    fun storedLocalOffsetTimestampKeepsItsTime() {
+        assertEquals(
+            "2026-12-13 13:00",
+            VisitorDateTimeRules.formatStoredTimestamp(
+                value = "2026-12-13T13:00:00+08:00",
+                timeZone = timeZone
+            )
+        )
+    }
 }

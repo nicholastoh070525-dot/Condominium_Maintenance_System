@@ -73,6 +73,7 @@ import com.example.condominium_maintenance_system.data.model.UnitSelection
 import com.example.condominium_maintenance_system.data.model.ProfileUpdateDraft
 import com.example.condominium_maintenance_system.data.model.UserProfile
 import com.example.condominium_maintenance_system.data.model.UserRole
+import com.example.condominium_maintenance_system.data.model.VisitorDateTimeRules
 import com.example.condominium_maintenance_system.data.model.VisitorRequest
 import com.example.condominium_maintenance_system.ui.components.Avatar
 import com.example.condominium_maintenance_system.ui.components.AvatarPresetOptions
@@ -1266,4 +1267,4 @@ internal fun VehiclePassDialog(pass: VisitorRequest, onDismiss: () -> Unit) {
 }
 
 internal fun displayVisitTime(value: String): String =
-    value.replace("T", " ").replace("+08:00", "").take(16).ifBlank { "—" }
+    VisitorDateTimeRules.formatStoredTimestamp(value)

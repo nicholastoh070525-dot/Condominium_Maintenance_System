@@ -151,4 +151,31 @@ object VisitorDateTimeRules {
             displayValue = displayValue
         )
     }
+
+    fun formatStoredTimestamp(
+        value: String,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        val trimmed = value.trim()
+        if (trimmed.isBlank()) return "—"
+
+        val parsed = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX"
+        ).firstNotNullOfOrNull { pattern ->
+            runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                }.parse(trimmed)
+            }.getOrNull()
+        }
+
+        return if (parsed != null) {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+                this.timeZone = timeZone
+            }.format(parsed)
+        } else {
+            trimmed.replace("T", " ").take(16)
+        }
+    }
 }
