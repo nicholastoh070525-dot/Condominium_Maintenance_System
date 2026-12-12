@@ -260,6 +260,11 @@ fun AuthScreen(
                         onSubmit = onResetPassword,
                         onLogin = onLogin,
                         onClearFeedback = onClearFeedback,
+                        onBackToSignIn = {
+                            onCancelFlow()
+                            onClearFeedback()
+                            page = AuthPage.LOGIN
+                        },
                         onBack = {
                             onCancelFlow()
                             onClearFeedback()
@@ -676,6 +681,7 @@ private fun NewPasswordPage(
     onSubmit: (String) -> Unit,
     onLogin: () -> Unit,
     onClearFeedback: () -> Unit,
+    onBackToSignIn: () -> Unit,
     onBack: () -> Unit
 ) {
     var password by remember { mutableStateOf("") }
@@ -692,7 +698,7 @@ private fun NewPasswordPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-            AuthPrimaryButton("Back to sign in", busy = false) { onLogin() }
+            AuthPrimaryButton("Back to sign in", busy = false) { onBackToSignIn() }
         } else {
             Text("Set new password", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(5.dp))
