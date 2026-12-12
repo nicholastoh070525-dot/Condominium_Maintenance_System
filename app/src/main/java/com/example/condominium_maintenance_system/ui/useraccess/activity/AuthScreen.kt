@@ -128,6 +128,36 @@ fun AuthScreen(
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 30.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (page == AuthPage.NEW_PASSWORD) {
+                item {
+                    Surface(
+                        modifier = Modifier.size(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 2.dp
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onCancelFlow()
+                                onClearFeedback()
+                                page = AuthPage.FORGOT_EMAIL
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .semantics {
+                                    contentDescription = "Back to forgot password"
+                                }
+                        ) {
+                            Glyph(
+                                type = GlyphType.BACK,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    }
+                }
+            }
             item { BrandLockup() }
             item {
                 Text(
@@ -232,7 +262,8 @@ fun AuthScreen(
                         onClearFeedback = onClearFeedback,
                         onBack = {
                             onCancelFlow()
-                            page = AuthPage.LOGIN
+                            onClearFeedback()
+                            page = AuthPage.FORGOT_EMAIL
                         }
                     )
                 }
@@ -661,7 +692,7 @@ private fun NewPasswordPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-            AuthPrimaryButton("Back to sign in", busy = false) { onBack() }
+            AuthPrimaryButton("Back to sign in", busy = false) { onLogin() }
         } else {
             Text("Set new password", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(5.dp))
